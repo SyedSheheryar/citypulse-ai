@@ -20,8 +20,8 @@ or presented as real municipal records.
 
 ## 2. AI used at runtime (inside the app)
 
-- **Provider/model:** Google Gemini multimodal — `gemini-2.5-flash` primary,
-  `gemini-1.5-flash` fallback.
+- **Provider/model:** Google Gemini multimodal — `gemini-3.5-flash-lite` primary,
+  `gemini-flash-latest` then `gemini-2.5-flash` fallback.
 - **Access:** server-side `fetch` to `generativelanguage.googleapis.com` using the
   `GEMINI_API_KEY` environment variable. The key is never sent to or stored in the
   browser, and is never committed to the repository (`.env.example` has an empty

@@ -73,7 +73,7 @@ No hardware is required: photo upload + GPS/map pin replaces cameras and sensors
 
 - **Next.js 14.2 + TypeScript + Tailwind CSS 3.4**
 - **Prisma 5.22** — SQLite locally, Postgres (Neon) on Vercel
-- **Gemini multimodal** (`gemini-2.5-flash` primary, `gemini-1.5-flash` fallback),
+- **Gemini multimodal** (`gemini-3.5-flash-lite` primary, `gemini-flash-latest` then `gemini-2.5-flash` fallback),
   called **server-side only** via the `GEMINI_API_KEY` environment variable;
   20 s timeout; every call logged in `AiLog`
 - **Leaflet + OpenStreetMap** loaded via CDN (map tiles need internet; the issue list

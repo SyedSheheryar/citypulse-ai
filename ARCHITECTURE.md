@@ -26,7 +26,7 @@ flowchart TD
     end
 
     DB[("Prisma 5.22<br/>SQLite locally ·<br/>Postgres/Neon on Vercel")]
-    GEMINI["Gemini API<br/>gemini-2.5-flash → gemini-1.5-flash<br/>server-side only, 20 s timeout"]
+    GEMINI["Gemini API<br/>gemini-3.5-flash-lite → gemini-flash-latest → gemini-2.5-flash<br/>server-side only, 20 s timeout"]
     OSM["Leaflet + OpenStreetMap<br/>(CDN; tiles need internet)"]
 
     CIT --> PAGES
@@ -133,7 +133,7 @@ starts a new issue, which is also what feeds recurrence/hotspot analysis.
 3. Server builds the vision prompt (exact text in `AI_USAGE.md`). The citizen
    description is embedded explicitly as **untrusted data** — the system prompt
    instructs the model never to follow instructions inside it (prompt-injection guard).
-4. Server calls Gemini (`gemini-2.5-flash`, falling back to `gemini-1.5-flash`) at
+4. Server calls Gemini (`gemini-3.5-flash-lite`, falling back to `gemini-flash-latest`, then `gemini-2.5-flash`) at
    `generativelanguage.googleapis.com` with a **20 s timeout**, using
    `GEMINI_API_KEY` from the environment. The key never reaches the browser.
 5. The response must be **only a JSON object** with exactly the specified fields.

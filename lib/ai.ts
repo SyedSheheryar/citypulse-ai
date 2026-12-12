@@ -60,7 +60,7 @@ export function parseAiJson(text: string): AiVisionResult | null {
   } catch { return null; }
 }
 
-const MODELS = ["gemini-2.5-flash", "gemini-1.5-flash"];
+const MODELS = ["gemini-3.5-flash-lite", "gemini-flash-latest", "gemini-2.5-flash"];
 async function callGemini(parts: unknown[]): Promise<{ text: string; model: string; latencyMs: number } | null> {
   const key = process.env.GEMINI_API_KEY;
   if (!key) return null;
