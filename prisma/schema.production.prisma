@@ -1,0 +1,115 @@
+// CITYPULSE AI data model — PRODUCTION (Vercel + Neon Postgres).
+// Models are identical to prisma/schema.prisma (local SQLite); only the
+// datasource provider differs. Keep the two files in sync: any model change
+// must be made in both. DATABASE_URL is the Neon connection string, set as a
+// Vercel environment variable (never committed). See README deployment.
+generator client {
+  provider = "prisma-client-js"
+}
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           String   @id @default(cuid())
+  name         String
+  email        String   @unique
+  passwordHash String
+  role         String   // citizen | authority | field
+  createdAt    DateTime @default(now())
+  issues       Issue[]  @relation("reporter")
+  assigned     Issue[]  @relation("assignee")
+}
+
+model Area {
+  id         String  @id @default(cuid())
+  name       String  @unique
+  importance Float   // 0..1 location-importance weight for priority score
+  lat        Float
+  lng        Float
+  note       String?
+  issues     Issue[]
+}
+
+model Department {
+  id     String  @id @default(cuid())
+  name   String  @unique
+  issues Issue[]
+}
+
+model Issue {
+  id                    String    @id @default(cuid())
+  trackingCode          String    @unique
+  title                 String
+  description           String
+  category              String    // citizen-selected category
+  aiCategory            String?
+  status                String    @default("reported") // reported|verified|assigned|in_progress|resolved|rejected
+  lat                   Float
+  lng                   Float
+  areaId                String
+  area                  Area      @relation(fields: [areaId], references: [id])
+  reporterId            String?
+  reporter              User?     @relation("reporter", fields: [reporterId], references: [id])
+  reporterName          String?
+  photoData             String?   // compressed data URL (evidence photo)
+  resolutionPhotoData   String?
+  isSample              Boolean   @default(false)
+  severity              Int?      // 1..5 (AI or manual baseline)
+  safetyRisk            Int?      // 1..5
+  aiConfidence          Float?
+  aiEvidence            String?
+  aiLimitations         String?
+  aiStatus              String    @default("unavailable") // complete|low_confidence|unavailable|sample
+  recommendedDepartment String?
+  departmentId          String?
+  department            Department? @relation(fields: [departmentId], references: [id])
+  assignedToId          String?
+  assignedTo            User?     @relation("assignee", fields: [assignedToId], references: [id])
+  priorityScore         Float     @default(0)
+  priorityBand          String    @default("Low")
+  scoreBreakdown        String    @default("{}") // JSON
+  reportCount           Int       @default(1)
+  estimatedCostMin      Int?
+  estimatedCostMax      Int?
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+  resolvedAt            DateTime?
+  reports               Report[]
+  events                StatusEvent[]
+  aiLogs                AiLog[]
+}
+
+model Report {
+  id         String   @id @default(cuid())
+  issueId    String
+  issue      Issue    @relation(fields: [issueId], references: [id])
+  reporterId String?
+  note       String?
+  createdAt  DateTime @default(now())
+}
+
+model StatusEvent {
+  id         String   @id @default(cuid())
+  issueId    String
+  issue      Issue    @relation(fields: [issueId], references: [id])
+  fromStatus String?
+  toStatus   String
+  actorId    String?
+  actorLabel String
+  note       String?
+  createdAt  DateTime @default(now())
+}
+
+model AiLog {
+  id        String   @id @default(cuid())
+  issueId   String?
+  issue     Issue?   @relation(fields: [issueId], references: [id])
+  kind      String   // vision | summary
+  model     String
+  status    String   // ok | unavailable | invalid | error | sample
+  latencyMs Int?
+  detail    String?
+  createdAt DateTime @default(now())
+}

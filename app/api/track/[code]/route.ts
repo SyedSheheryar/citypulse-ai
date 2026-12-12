@@ -1,0 +1,11 @@
+export const dynamic = "force-dynamic";
+import { NextResponse } from "next/server";
+import { prisma } from "@/lib/db";
+import { publicIssue, ISSUE_INCLUDE } from "@/lib/issues";
+export async function GET(_req: Request, { params }: { params: { code: string } }) {
+  const code = decodeURIComponent(params.code).toUpperCase().trim();
+  const issue = await prisma.issue.findUnique({ where: { trackingCode: code },
+    include: { ...ISSUE_INCLUDE, events: { orderBy: { createdAt: "asc" } } } });
+  if (!issue) return NextResponse.json({ error: "No issue found for that tracking code." }, { status: 404 });
+  return NextResponse.json({ issue: publicIssue(issue, { detail: true }) });
+}

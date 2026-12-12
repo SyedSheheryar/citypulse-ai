@@ -1,0 +1,36 @@
+{
+  "name": "citypulse-ai",
+  "version": "1.0.0",
+  "private": true,
+  "description": "CITYPULSE AI \u2014 AI-Powered Smart City & Infrastructure Management (DATUM Society GenAI Mastermind, CUI Sahiwal, Problem Set 01)",
+  "scripts": {
+    "dev": "next dev",
+    "build": "prisma generate && next build",
+    "start": "next start",
+    "seed": "tsx prisma/seed.ts",
+    "test": "node node_modules/tsx/dist/cli.mjs scripts/test.ts",
+    "build:prod": "prisma generate --schema prisma/schema.production.prisma && next build",
+    "db:push:prod": "node scripts/prod.mjs push",
+    "seed:prod": "node scripts/prod.mjs seed"
+  },
+  "prisma": {
+    "seed": "tsx prisma/seed.ts"
+  },
+  "dependencies": {
+    "@prisma/client": "^5.22.0",
+    "next": "^14.2.35",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1"
+  },
+  "devDependencies": {
+    "@types/node": "^20.14.0",
+    "@types/react": "^18.3.3",
+    "@types/react-dom": "^18.3.0",
+    "autoprefixer": "^10.4.19",
+    "postcss": "^8.5.34",
+    "prisma": "^5.22.0",
+    "tailwindcss": "^3.4.10",
+    "tsx": "^4.16.5",
+    "typescript": "^5.5.4"
+  }
+}
