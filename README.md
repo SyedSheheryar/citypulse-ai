@@ -264,3 +264,11 @@ Water & Sewerage · Traffic & Parking · Parks & Public Spaces.
 - [`AI_USAGE.md`](./AI_USAGE.md) — AI disclosure, exact prompt log, guardrails,
   fallback labelling.
 - [`DEMO_SCRIPT.md`](./DEMO_SCRIPT.md) — timed 3-minute demo script.
+
+## Production deployment
+
+Live deployment runs on Vercel with a Neon Postgres database. Required
+environment variables (set in Vercel, never committed): `DATABASE_URL`,
+`GEMINI_API_KEY`, `SESSION_SECRET`. One-time database setup from a local
+checkout: copy `.env.production.example` to `.env.production`, fill in
+`DATABASE_URL`, then run `npm run db:push:prod` and `npm run seed:prod` once.
