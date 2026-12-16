@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { api } from "@/lib/client";
 import MapView from "@/components/MapView";
-import { IssueCard } from "@/components/IssueBits";
+import { IssueCard, CardSkeletons, Skeleton } from "@/components/IssueBits";
 import { CATEGORIES, categoryById } from "@/lib/constants";
 
 export default function Home() {
@@ -15,11 +15,12 @@ export default function Home() {
   }, []);
   const pins = issues.map((i) => ({ id: i.id, lat: i.lat, lng: i.lng, title: i.title,
     category: i.aiCategory || i.category, band: i.priorityBand, href: `/issues/${i.id}`,
-    sub: `${categoryById(i.aiCategory || i.category).en} · ${i.areaName} · ${i.priorityBand} ${i.priorityScore}` }));
+    weight: i.priorityScore, sub: `${categoryById(i.aiCategory || i.category).en} · ${i.areaName} · ${i.priorityBand} ${i.priorityScore}` }));
   return (
     <div className="space-y-6">
-      <section className="rounded-3xl bg-pulse-800 p-6 text-white sm:p-8">
-        <h1 className="text-2xl font-extrabold sm:text-3xl">See a civic fault? Report it with a photo.</h1>
+      <section className="overflow-hidden rounded-3xl bg-gradient-to-br from-pulse-900 via-pulse-800 to-pulse-600 p-6 text-white shadow-lg sm:p-8">
+        <p className="text-xs font-bold uppercase tracking-widest text-amber2">Sahiwal · Smart City Operations</p>
+        <h1 className="mt-1 text-2xl font-extrabold sm:text-4xl">See a civic fault? Report it with a photo.</h1>
         <p className="mt-2 max-w-2xl text-pulse-100">
           CITYPULSE AI identifies potholes, garbage overflow, broken streetlights, drainage
           problems and illegal parking from your photo, scores how urgent each fault is with an
@@ -34,9 +35,20 @@ export default function Home() {
         <div className="mt-4 flex flex-wrap gap-2 text-sm">
           {CATEGORIES.map((c) => <span key={c.id} className="rounded-full bg-white/10 px-3 py-1">{c.icon} {c.en}</span>)}
         </div>
+        <ol className="mt-6 grid gap-2 text-sm sm:grid-cols-4">
+          {[["📸", "1 · Citizen reports", "Photo + map pin, English or Urdu"],
+            ["🤖", "2 · AI analyses", "Category, severity, safety, confidence"],
+            ["🎯", "3 · Priority engine", "Explainable 0–100 repair ranking"],
+            ["✅", "4 · Verified repair", "Field photo checked by AI + authority"]]
+            .map(([icon, t, d]) => (
+              <li key={t} className="rounded-2xl bg-white/10 p-3">
+                <div className="font-bold">{icon} {t}</div>
+                <div className="mt-0.5 text-pulse-100">{d}</div>
+              </li>))}
+        </ol>
       </section>
 
-      {stats && (
+      {!stats ? (<section className="grid grid-cols-2 gap-3 sm:grid-cols-4">{[0,1,2,3].map((i)=><Skeleton key={i} className="h-24" />)}</section>) : (
         <section className="grid grid-cols-2 gap-3 sm:grid-cols-4">
           {[["Open issues", stats.open], ["Critical priority", stats.critical],
             ["Resolved", stats.resolved], ["Citizen reports", stats.totalReports]].map(([label, v]) => (
@@ -54,7 +66,7 @@ export default function Home() {
 
       <section className="space-y-3">
         <h2 className="text-xl font-extrabold">Open issues map — Sahiwal</h2>
-        <MapView pins={pins} />
+        <MapView pins={pins} heatToggle />
         <p className="text-xs text-slate-500">Pin colour = priority band (red Critical, orange High, amber Medium, green Low). Tap a pin for details.</p>
       </section>
 
@@ -66,7 +78,7 @@ export default function Home() {
         <div className="grid gap-3 sm:grid-cols-2">
           {issues.slice(0, 6).map((i) => <IssueCard key={i.id} issue={i} />)}
         </div>
-        {!issues.length && <p className="text-slate-500">Loading issues…</p>}
+        {!issues.length && <CardSkeletons count={4} />}
       </section>
     </div>
   );

@@ -1,5 +1,6 @@
 "use client";
 import Link from "next/link";
+import { useState } from "react";
 import { categoryById, STATUS_LABEL, fmtPKR } from "@/lib/constants";
 import { bandColor } from "@/lib/priority";
 import { timeAgo } from "@/lib/client";
@@ -39,7 +40,9 @@ export function IssueCard({ issue }: { issue: any }) {
         <span className="font-mono">{issue.trackingCode}</span>
         {issue.isSample && <span className="rounded bg-slate-200 px-1.5 py-0.5 font-bold">SAMPLE</span>}
       </div>
-      <div className="mt-1"><AiStatusLabel issue={issue} /></div>
+      <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+        <AiStatusLabel issue={issue} /><SlaBadge issue={issue} /><VerdictBadge issue={issue} />
+      </div>
     </Link>
   );
 }
@@ -92,4 +95,80 @@ export function CostEstimate({ issue }: { issue: any }) {
   if (!issue.estimatedCostMin) return null;
   return <p className="text-sm text-slate-600">Estimated repair cost: <b>{fmtPKR(issue.estimatedCostMin)} – {fmtPKR(issue.estimatedCostMax)}</b>
     <span className="text-xs text-slate-400"> (rough estimate for budget planning, not a quotation)</span></p>;
+}
+
+export function SlaBadge({ issue }: { issue: any }) {
+  const sla = issue.sla;
+  if (!sla || ["resolved", "rejected"].includes(issue.status)) return null;
+  if (sla.overdue)
+    return <span title={`SLA target for ${issue.priorityBand} is ${sla.limitDays} days; this issue is ${sla.ageDays} days old.`}
+      className="rounded-full bg-red-600 px-2.5 py-0.5 text-xs font-bold text-white">
+      ⏰ Overdue {sla.overdueDays}d</span>;
+  return <span title={`SLA target for ${issue.priorityBand} is ${sla.limitDays} days; this issue is ${sla.ageDays} days old.`}
+    className="rounded-full bg-pulse-100 px-2.5 py-0.5 text-xs font-semibold text-pulse-700">
+    {sla.ageDays}d old · SLA {sla.limitDays}d</span>;
+}
+
+const VERDICT_UI: Record<string, { label: string; bg: string }> = {
+  resolved: { label: "✅ AI verified: resolved", bg: "#16a34a" },
+  partially_resolved: { label: "🟠 AI verified: partially resolved", bg: "#ea580c" },
+  not_resolved: { label: "🔴 AI verified: not resolved", bg: "#dc2626" },
+  unclear: { label: "❔ AI verification: unclear", bg: "#64748b" },
+};
+export function VerdictBadge({ issue }: { issue: any }) {
+  const v = issue.resolutionVerification;
+  if (issue.resolutionConfirmation?.confirmed)
+    return <span className="rounded-full bg-pulse-700 px-2.5 py-0.5 text-xs font-bold text-white">
+      ✔ Authority confirmed resolution</span>;
+  if (!v) return null;
+  if (!v.verdict)
+    return <span className="rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-bold text-amber-800">
+      AI verification unavailable — authority to confirm manually</span>;
+  const ui = VERDICT_UI[v.verdict] || VERDICT_UI.unclear;
+  return <span className="rounded-full px-2.5 py-0.5 text-xs font-bold text-white" style={{ background: ui.bg }}>
+    {ui.label}{v.confidence !== null && v.confidence !== undefined
+      ? ` · ${Math.round(v.confidence * 100)}%` : ""}</span>;
+}
+
+/** Before/after comparison with a drag slider (falls back to side-by-side
+ *  labels on the images themselves). */
+export function BeforeAfter({ before, after }: { before?: string | null; after?: string | null }) {
+  const [pos, setPos] = useState(50);
+  if (!before && !after) return null;
+  if (!before || !after) return (
+    <div>
+      <p className="mb-1 font-bold text-pulse-700">{after ? "✅ Resolution photo" : "📸 Evidence photo"}</p>
+      <img src={(after || before) as string} alt={after ? "Resolution" : "Evidence"}
+        className="w-full rounded-2xl border object-cover" />
+    </div>);
+  return (
+    <div>
+      <div className="relative overflow-hidden rounded-2xl border select-none">
+        <img src={after} alt="After — resolution photo" className="block w-full object-cover" draggable={false} />
+        <div className="absolute inset-0 overflow-hidden" style={{ width: `${pos}%` }}>
+          <img src={before} alt="Before — evidence photo" draggable={false}
+            className="absolute inset-0 h-full object-cover"
+            style={{ width: `${10000 / Math.max(pos, 1)}%`, maxWidth: "none" }} />
+        </div>
+        <span className="absolute left-2 top-2 rounded bg-black/60 px-2 py-0.5 text-xs font-bold text-white">BEFORE</span>
+        <span className="absolute right-2 top-2 rounded bg-pulse-700/90 px-2 py-0.5 text-xs font-bold text-white">AFTER</span>
+        <div className="absolute inset-y-0 w-1 bg-white shadow" style={{ left: `calc(${pos}% - 2px)` }} />
+      </div>
+      <input type="range" min={0} max={100} value={pos} aria-label="Compare before and after photos"
+        onChange={(e) => setPos(Number(e.target.value))} className="mt-2 w-full accent-pulse-600" />
+      <p className="text-center text-xs text-slate-500">Drag to compare the original evidence photo with the resolution photo.</p>
+    </div>);
+}
+
+export function Skeleton({ className = "" }: { className?: string }) {
+  return <div aria-hidden className={"animate-pulse rounded-2xl bg-pulse-100/80 " + className} />;
+}
+export function CardSkeletons({ count = 4 }: { count?: number }) {
+  return (
+    <div className="grid gap-3 sm:grid-cols-2" aria-label="Loading">
+      {Array.from({ length: count }).map((_, i) => (
+        <div key={i} className="card space-y-2">
+          <Skeleton className="h-5 w-3/4" /><Skeleton className="h-4 w-1/2" /><Skeleton className="h-4 w-2/3" />
+        </div>))}
+    </div>);
 }

@@ -13,7 +13,14 @@ export default function Header() {
   const path = usePathname(); const router = useRouter();
   useEffect(() => { fetchMe().then(setMe); }, [path]);
   async function logout() { await api("/api/auth/logout", { method: "POST" }); setMe(null); router.push("/"); router.refresh(); }
-  return (
+  const bottomLinks = [
+    { href: "/", label: "Home", icon: "🏠" }, { href: "/report", label: "Report", icon: "📸" },
+    { href: "/track", label: "Track", icon: "🔎" },
+    me ? { href: me.role === "field" ? "/field" : me.role === "authority" ? "/dashboard" : "/insights",
+           label: me.role === "citizen" ? "Insights" : "My work", icon: "🧭" }
+       : { href: "/login", label: "Log in", icon: "👤" },
+  ];
+  return (<>
     <header className="sticky top-0 z-40 bg-pulse-900 text-white shadow">
       <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3">
         <Link href="/" className="flex items-center gap-2 font-extrabold text-lg tracking-tight">
@@ -37,5 +44,13 @@ export default function Header() {
         )}
       </div>
     </header>
-  );
+    <nav aria-label="Mobile" className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-4 border-t border-pulse-100 bg-white/95 backdrop-blur sm:hidden">
+      {bottomLinks.map((l) => (
+        <Link key={l.href + l.label} href={l.href}
+          className={"flex flex-col items-center gap-0.5 py-2 text-[11px] font-semibold " +
+            (path === l.href ? "text-pulse-700" : "text-slate-500")}>
+          <span className="text-lg leading-none">{l.icon}</span>{l.label}
+        </Link>))}
+    </nav>
+  </>);
 }

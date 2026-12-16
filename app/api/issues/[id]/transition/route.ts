@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { currentUser } from "@/lib/auth";
 import { publicIssue, TRANSITIONS, ISSUE_INCLUDE } from "@/lib/issues";
+import { verifyResolution } from "@/lib/ai";
 
 export async function POST(req: Request, { params }: { params: { id: string } }) {
   const me = await currentUser();
@@ -46,11 +47,49 @@ export async function POST(req: Request, { params }: { params: { id: string } })
     }
     note = note || "Resolved by field team.";
   }
+  if (action === "confirm_resolution")
+    note = note || "Resolution confirmed manually by the city authority.";
+  if (action === "reopen") { data.resolvedAt = null;
+    note = note || "Reopened by the city authority for further work."; }
   const updated = await prisma.issue.update({ where: { id: issue.id }, data,
     include: { ...ISSUE_INCLUDE, events: { orderBy: { createdAt: "asc" } } } });
   await prisma.statusEvent.create({ data: { issueId: issue.id, fromStatus: issue.status,
     toStatus: rule.to, actorId: me.id,
     actorLabel: `${me.name} (${me.role})`, note } });
+  if (action === "confirm_resolution") {
+    await prisma.aiLog.create({ data: { issueId: issue.id, kind: "resolution_confirmation",
+      model: "manual", status: "ok",
+      detail: JSON.stringify({ confirmed: true, by: me.name, note }) } });
+  }
+  if (action === "resolve" && data.resolutionPhotoData) {
+    // AI before/after verification. It never blocks resolution: any failure
+    // is stored as a clearly labelled unavailable verdict for manual review.
+    try {
+      const outcome = await verifyResolution(issue.photoData, data.resolutionPhotoData,
+        issue.aiCategory || issue.category, note || "");
+      const detail = outcome.status === "ok"
+        ? { verdict: outcome.result.verdict, confidence: outcome.result.confidence,
+            evidence: outcome.result.evidence, limitations: outcome.result.limitations }
+        : { verdict: null, confidence: null,
+            evidence: "AI verification unavailable — authority to confirm manually.",
+            limitations: outcome.reason };
+      await prisma.aiLog.create({ data: { issueId: issue.id, kind: "resolution_verification",
+        model: outcome.model, status: outcome.status === "ok" ? "ok" : outcome.status,
+        latencyMs: outcome.latencyMs, detail: JSON.stringify(detail) } });
+      await prisma.statusEvent.create({ data: { issueId: issue.id, fromStatus: "resolved",
+        toStatus: "resolved", actorLabel: "CITYPULSE AI",
+        note: outcome.status === "ok"
+          ? `AI resolution verification: ${outcome.result.verdict.replace(/_/g, " ")} ` +
+            `(${Math.round(outcome.result.confidence * 100)}% confidence). ${outcome.result.evidence}`
+          : "AI verification unavailable — authority to confirm manually." } });
+    } catch {
+      await prisma.aiLog.create({ data: { issueId: issue.id, kind: "resolution_verification",
+        model: "none", status: "error",
+        detail: JSON.stringify({ verdict: null, confidence: null,
+          evidence: "AI verification unavailable — authority to confirm manually.",
+          limitations: "verification step failed unexpectedly" }) } }).catch(() => {});
+    }
+  }
   const fresh = await prisma.issue.findUnique({ where: { id: issue.id },
     include: { ...ISSUE_INCLUDE, events: { orderBy: { createdAt: "asc" } } } });
   return NextResponse.json({ issue: publicIssue(fresh, { detail: true }) });

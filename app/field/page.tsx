@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { api, fetchMe, Me } from "@/lib/client";
 import MapView from "@/components/MapView";
-import { IssueCard } from "@/components/IssueBits";
+import { IssueCard, CardSkeletons } from "@/components/IssueBits";
 
 export default function Field() {
   const [me, setMe] = useState<Me | null | undefined>(undefined);
@@ -16,7 +16,7 @@ export default function Field() {
       setUnassigned(all.issues.filter((i: any) =>
         ["assigned","in_progress"].includes(i.status) && !i.assignedToId));
     } }); }, []);
-  if (me === undefined) return <p>Loading…</p>;
+  if (me === undefined) return <div className="space-y-4"><div className="h-8 w-64 animate-pulse rounded-xl bg-pulse-100" /><CardSkeletons /></div>;
   if (!me || me.role !== "field") return (
     <div className="card mx-auto max-w-lg space-y-3 text-center">
       <h1 className="text-xl font-extrabold">Field Team Tasks</h1>
@@ -27,11 +27,11 @@ export default function Field() {
   const done = mine.filter((i) => i.status === "resolved");
   const pins = [...active, ...unassigned].map((i) => ({ id: i.id, lat: i.lat, lng: i.lng,
     title: i.title, category: i.aiCategory || i.category, band: i.priorityBand,
-    href: `/issues/${i.id}`, sub: `${i.areaName} · ${i.priorityBand} ${i.priorityScore}` }));
+    weight: i.priorityScore, href: `/issues/${i.id}`, sub: `${i.areaName} · ${i.priorityBand} ${i.priorityScore}` }));
   return (
     <div className="space-y-5">
       <h1 className="text-2xl font-extrabold">Field Team Tasks — {me.name}</h1>
-      <MapView pins={pins} height={320} />
+      <MapView pins={pins} height={320} heatToggle />
       <section className="space-y-3">
         <h2 className="text-xl font-extrabold">My active tasks ({active.length})</h2>
         <div className="grid gap-3 sm:grid-cols-2">{active.map((i) => <IssueCard key={i.id} issue={i} />)}</div>
@@ -47,7 +47,7 @@ export default function Field() {
           <h2 className="text-xl font-extrabold">Resolved by me ({done.length})</h2>
           <div className="grid gap-3 sm:grid-cols-2">{done.map((i) => <IssueCard key={i.id} issue={i} />)}</div>
         </section>)}
-      <p className="text-sm text-slate-500">Open a task to start work, then mark it resolved with a resolution photo. The citizen sees every update on the tracking timeline.</p>
+      <p className="text-sm text-slate-500">Open a task to start work, then mark it resolved with a resolution photo — AI compares it with the original evidence photo and records a verification verdict for the authority. The citizen sees every update on the tracking timeline.</p>
     </div>
   );
 }

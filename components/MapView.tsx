@@ -1,10 +1,10 @@
 "use client";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { SAHIWAL, categoryById } from "@/lib/constants";
 import { bandColor } from "@/lib/priority";
 
 export interface MapPin { id: string; lat: number; lng: number; title: string;
-  category: string; band?: string; href?: string; sub?: string }
+  category: string; band?: string; href?: string; sub?: string; weight?: number }
 
 declare global { interface Window { L?: any } }
 let leafletPromise: Promise<any> | null = null;
@@ -26,9 +26,11 @@ function loadLeaflet(): Promise<any> {
 
 /** Leaflet + OpenStreetMap. If tiles/CDN are unavailable the issue list
  *  beside the map still works — the map is an enhancement, not a dependency. */
-export default function MapView({ pins, height = 380, pick, onPick, center }:
+export default function MapView({ pins, height = 380, pick, onPick, center, heatToggle = false }:
   { pins: MapPin[]; height?: number; pick?: { lat: number; lng: number } | null;
-    onPick?: (lat: number, lng: number) => void; center?: { lat: number; lng: number } }) {
+    onPick?: (lat: number, lng: number) => void; center?: { lat: number; lng: number };
+    heatToggle?: boolean }) {
+  const [heat, setHeat] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   const mapRef = useRef<any>(null);
   const layerRef = useRef<any>(null);
@@ -48,6 +50,18 @@ export default function MapView({ pins, height = 380, pick, onPick, center }:
       }
       const L2 = window.L;
       layerRef.current.clearLayers();
+      if (heat) {
+        // Simple heat layer: soft overlapping circles weighted by priority
+        // score (or forecast), so clusters glow where faults concentrate.
+        for (const p of pins) {
+          const w = Math.min(1, Math.max(0.15, (p.weight ?? 50) / 100));
+          for (const [r, o] of [[70, 0.10], [46, 0.16], [26, 0.24]] as const) {
+            L2.circleMarker([p.lat, p.lng], { radius: r * (0.5 + w), stroke: false,
+              fillColor: w > 0.7 ? "#dc2626" : w > 0.45 ? "#ea580c" : "#f59e0b",
+              fillOpacity: o }).addTo(layerRef.current);
+          }
+        }
+      }
       for (const p of pins) {
         const c = categoryById(p.category);
         const marker = L2.circleMarker([p.lat, p.lng], {
@@ -65,7 +79,16 @@ export default function MapView({ pins, height = 380, pick, onPick, center }:
     }).catch(() => { if (ref.current) ref.current.innerHTML =
       '<div style="padding:1rem" class="text-sm text-slate-500">Map could not load (needs internet). The issue list below still works.</div>'; });
     return () => { cancelled = true; };
-  }, [pins, pick]);
+  }, [pins, pick, heat]);
 
-  return <div ref={ref} style={{ height }} className="w-full overflow-hidden rounded-2xl border border-pulse-100 bg-pulse-100" />;
+  return (
+    <div className="relative">
+      <div ref={ref} style={{ height }} className="w-full overflow-hidden rounded-2xl border border-pulse-100 bg-pulse-100" />
+      {heatToggle && (
+        <button type="button" onClick={() => setHeat((h) => !h)} aria-pressed={heat}
+          className={"absolute right-3 top-3 z-[500] rounded-full px-3 py-1.5 text-xs font-bold shadow " +
+            (heat ? "bg-red-600 text-white" : "bg-white text-pulse-800 hover:bg-pulse-50")}>
+          🔥 Heatmap {heat ? "on" : "off"}
+        </button>)}
+    </div>);
 }

@@ -1,5 +1,6 @@
 import { computePriority } from "./priority";
 import { categoryById } from "./constants";
+import { slaInfo } from "./sla";
 
 export function priorityFor(opts: {
   severity: number | null; safetyRisk: number | null; category: string;
@@ -20,7 +21,26 @@ export const TRANSITIONS: Record<string, { from: string[]; to: string; roles: st
   assign:  { from: ["verified"], to: "assigned", roles: ["authority"] },
   start:   { from: ["assigned"], to: "in_progress", roles: ["field"] },
   resolve: { from: ["in_progress", "assigned"], to: "resolved", roles: ["field"] },
+  // Authority manual override after AI resolution verification. The AI
+  // verdict never blocks the workflow; authority confirms or reopens.
+  confirm_resolution: { from: ["resolved"], to: "resolved", roles: ["authority"] },
+  reopen: { from: ["resolved"], to: "in_progress", roles: ["authority"] },
 };
+
+/** Latest AI resolution-verification / authority-confirmation records,
+ *  stored as JSON in AiLog.detail (no schema change needed). */
+export function resolutionRecords(i: any) {
+  const logs = (i.aiLogs || []) as any[];
+  const parse = (log: any) => {
+    if (!log) return null;
+    let d: any = {}; try { d = JSON.parse(log.detail || "{}"); } catch { d = {}; }
+    return { ...d, status: log.status, model: log.model, at: log.createdAt };
+  };
+  return {
+    resolutionVerification: parse(logs.find((l) => l.kind === "resolution_verification")),
+    resolutionConfirmation: parse(logs.find((l) => l.kind === "resolution_confirmation")),
+  };
+}
 
 export function publicIssue(i: any, opts: { detail?: boolean } = {}) {
   const base = {
@@ -39,6 +59,8 @@ export function publicIssue(i: any, opts: { detail?: boolean } = {}) {
     estimatedCostMin: i.estimatedCostMin, estimatedCostMax: i.estimatedCostMax,
     createdAt: i.createdAt, updatedAt: i.updatedAt, resolvedAt: i.resolvedAt,
     hasPhoto: !!i.photoData, hasResolutionPhoto: !!i.resolutionPhotoData,
+    sla: slaInfo(i.priorityBand, i.createdAt, i.status),
+    ...resolutionRecords(i),
   };
   if (!opts.detail) return base;
   return { ...base, photoData: i.photoData, resolutionPhotoData: i.resolutionPhotoData,
@@ -47,4 +69,7 @@ export function publicIssue(i: any, opts: { detail?: boolean } = {}) {
       actorLabel: e.actorLabel, note: e.note, createdAt: e.createdAt })) };
 }
 function safeJson(s: string) { try { return JSON.parse(s); } catch { return {}; } }
-export const ISSUE_INCLUDE = { area: true, department: true, assignedTo: true } as const;
+import type { Prisma } from "@prisma/client";
+export const ISSUE_INCLUDE: Prisma.IssueInclude = { area: true, department: true, assignedTo: true,
+  aiLogs: { where: { kind: { in: ["resolution_verification", "resolution_confirmation"] } },
+    orderBy: { createdAt: "desc" } } };

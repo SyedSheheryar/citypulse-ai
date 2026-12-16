@@ -6,7 +6,9 @@ import { spawn, ChildProcess } from "child_process";
 import { existsSync } from "fs";
 import path from "path";
 import { computePriority } from "../lib/priority";
-import { validateAiResult, parseAiJson } from "../lib/ai";
+import { validateAiResult, parseAiJson, validateVerification, parseVerificationJson, validateBriefing, parseBriefingJson } from "../lib/ai";
+import { slaInfo } from "../lib/sla";
+import { computeBriefingStats, offlineBriefing } from "../lib/briefing";
 import { computeHotspots } from "../lib/predict";
 
 let passed = 0, failed = 0;
@@ -72,6 +74,45 @@ async function main() {
   check("predict: recurring hotspot ranked first", hot[0].areaName === "Ghalla Mandi" && hot[0].total === 3);
   check("predict: forecast = 0.6*last30 + 0.4*prev30", hot[0].forecastNext30 === 1.6, String(hot[0].forecastNext30));
   check("predict: avg resolution days computed", hot[0].avgResolutionDays === 5.5, String(hot[0].avgResolutionDays));
+
+  const verdict = { verdict: "resolved", confidence: 0.92,
+    evidence: "Pothole filled and levelled", limitations: "Same angle not guaranteed" };
+  check("verify: valid verdict accepted", validateVerification(verdict)?.verdict === "resolved");
+  check("verify: bad verdict rejected", validateVerification({ ...verdict, verdict: "fixed" }) === null);
+  check("verify: confidence out of range rejected", validateVerification({ ...verdict, confidence: 2 }) === null);
+  check("verify: empty evidence rejected", validateVerification({ ...verdict, evidence: " " }) === null);
+  check("verify: fenced JSON parsed", parseVerificationJson("```json\n" + JSON.stringify(verdict) + "\n```")?.confidence === 0.92);
+  check("verify: garbage rejected", parseVerificationJson("looks fixed to me") === null);
+
+  const slaNow = new Date();
+  check("sla: Critical older than 2d overdue",
+    slaInfo("Critical", new Date(slaNow.getTime() - 5 * 864e5), "reported", slaNow).overdueDays === 3);
+  check("sla: High within 5d not overdue",
+    slaInfo("High", new Date(slaNow.getTime() - 3 * 864e5), "assigned", slaNow).overdue === false);
+  check("sla: resolved never overdue",
+    slaInfo("Critical", new Date(slaNow.getTime() - 30 * 864e5), "resolved", slaNow).overdue === false);
+
+  const bStats = computeBriefingStats([
+    { title: "Big pothole", trackingCode: "CP-AAAAA", status: "reported", priorityBand: "Critical",
+      priorityScore: 88, category: "pothole", aiCategory: null, areaName: "Jinnah Chowk",
+      createdAt: new Date(slaNow.getTime() - 6 * 864e5), reportCount: 4 },
+    { title: "Garbage pile", trackingCode: "CP-BBBBB", status: "verified", priorityBand: "High",
+      priorityScore: 60, category: "garbage", aiCategory: null, areaName: "Farid Town",
+      createdAt: new Date(slaNow.getTime() - 1 * 864e5), reportCount: 2 },
+    { title: "Old fixed light", trackingCode: "CP-CCCCC", status: "resolved", priorityBand: "Low",
+      priorityScore: 10, category: "streetlight", aiCategory: null, areaName: "Farid Town",
+      createdAt: new Date(slaNow.getTime() - 40 * 864e5), reportCount: 1 },
+  ], hot, slaNow);
+  check("briefing: counts from data only", bStats.open === 2 && bStats.critical === 1 && bStats.overdueTotal === 1);
+  check("briefing: top action is highest priority", bStats.topActions[0].trackingCode === "CP-AAAAA");
+  const off = offlineBriefing(bStats);
+  check("briefing: offline EN+UR labelled, numbers present",
+    off.english.includes("2 open issues") && off.english.includes("Offline") &&
+    off.urdu.includes("آج کی بریفنگ") && off.urdu.includes("CP-AAAAA"));
+  check("briefing: valid AI JSON accepted",
+    validateBriefing({ english: "x".repeat(60), urdu: "y".repeat(60) }) !== null);
+  check("briefing: short/missing Urdu rejected",
+    parseBriefingJson(JSON.stringify({ english: "x".repeat(60) })) === null);
 
   console.log("Preparing test database (prisma/test.db)…");
   await run(["node_modules/prisma/build/index.js", "db", "push", "--skip-generate", "--accept-data-loss"]);
@@ -173,6 +214,24 @@ async function main() {
       resolved.data.issue.hasResolutionPhoto === true);
     check("workflow: resolve again invalid (409)", (await req(field, "POST",
       `/api/issues/${id}/transition`, { action: "resolve" })).status === 409);
+    check("verify: AI verification recorded, labelled unavailable (no key), not fabricated",
+      resolved.data.issue.resolutionVerification?.verdict === null &&
+      String(resolved.data.issue.resolutionVerification?.evidence || "").includes("authority to confirm manually"),
+      JSON.stringify(resolved.data.issue.resolutionVerification));
+    check("verify: citizen cannot confirm resolution (403)",
+      (await req(citizen, "POST", `/api/issues/${id}/transition`, { action: "confirm_resolution" })).status === 403);
+    const confirmed = await req(authority, "POST", `/api/issues/${id}/transition`,
+      { action: "confirm_resolution", note: "Checked on site." });
+    check("verify: authority confirms resolution manually",
+      confirmed.status === 200 && confirmed.data.issue.resolutionConfirmation?.confirmed === true);
+    const reopened = await req(authority, "POST", `/api/issues/${id}/transition`, { action: "reopen" });
+    check("verify: authority can reopen resolved issue",
+      reopened.data.issue?.status === "in_progress" && reopened.data.issue.resolvedAt === null);
+    const reresolved = await req(field, "POST", `/api/issues/${id}/transition`,
+      { action: "resolve", resolutionPhotoData: photo });
+    check("verify: field re-resolves after reopen", reresolved.data.issue?.status === "resolved");
+    check("sla: issue payload carries SLA info",
+      typeof reresolved.data.issue.sla?.limitDays === "number");
 
     const ownReport = await req(authority, "POST", "/api/issues", {
       title: "Authority own report", category: "garbage", areaId: kot.id,
@@ -199,6 +258,13 @@ async function main() {
     const summary = await req(authority, "POST", "/api/insights/summary");
     check("insights: authority summary labelled offline fallback (no key)",
       summary.status === 200 && summary.data.source === "offline-fallback");
+    check("briefing: EN+UR offline fallback with generatedAt and basis",
+      summary.data.briefing?.source === "offline-fallback" &&
+      summary.data.briefing.english.includes("open issues") &&
+      summary.data.briefing.urdu.includes("بریفنگ") &&
+      !!summary.data.briefing.generatedAt && !!summary.data.briefing.basis &&
+      summary.data.briefing.stats.open >= 1,
+      JSON.stringify(summary.data.briefing).slice(0, 200));
   } finally {
     server.kill("SIGTERM");
   }

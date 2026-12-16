@@ -47,6 +47,14 @@ No hardware is required: photo upload + GPS/map pin replaces cameras and sensors
   on `/track` via their tracking code.
 - Role-based access (citizen / authority / field / public visitor) is enforced
   server-side with 403 responses; nobody can verify or resolve their own report.
+- **SLA / overdue badges:** open issues carry age-based SLA targets (Critical 2 days,
+  High 5, Medium 10, Low 20); anything older is flagged **Overdue** in the queue.
+- **Heatmap toggle** on the dashboard/home/insights maps shows where faults concentrate,
+  weighted by priority score.
+- **Authority daily briefing:** one click on the dashboard generates an English + Urdu
+  briefing (open/Critical/High counts, SLA-overdue total, top hotspot, first three
+  recommended actions) from exact database numbers only — Gemini rephrases the computed
+  statistics, or a clearly labelled offline rule-based briefing is shown instead.
 
 ### 4. Predictive Maintenance & Insights
 - Per-area / per-category recurrence analysis over current + seeded historical issues
@@ -55,6 +63,15 @@ No hardware is required: photo upload + GPS/map pin replaces cameras and sensors
 - PKR repair-cost estimate ranges, clearly labelled as estimates.
 - A plain-language AI summary (Gemini) — or a clearly labelled offline fallback summary
   when no key is configured.
+- **AI resolution verification:** when the field team resolves an issue with an after
+  photo, Gemini compares it with the original evidence photo and records a verdict
+  (resolved / partially resolved / not resolved / unclear) with confidence, evidence and
+  limitations, shown with a before/after slider on the issue page. The verdict never
+  blocks the workflow — the authority can confirm manually or reopen. If AI is
+  unavailable it is labelled **"AI verification unavailable — authority to confirm
+  manually"**; a verdict is never fabricated. (Added 16 Dec 2026; live verification of
+  this new path is pending deployment — the underlying Gemini vision path was verified
+  live on 12 Dec 2026.)
 
 ## Pages
 

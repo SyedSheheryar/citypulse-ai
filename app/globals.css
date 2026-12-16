@@ -3,8 +3,13 @@
 @tailwind utilities;
 body { @apply bg-pulse-50 text-slate-800 antialiased; }
 .card { @apply bg-white rounded-2xl shadow-sm border border-pulse-100 p-4 sm:p-5; }
+.card-hover { @apply transition hover:shadow-md hover:-translate-y-0.5; }
 .btn { @apply inline-flex items-center justify-center gap-2 rounded-xl bg-pulse-600 px-4 py-2.5 font-semibold text-white hover:bg-pulse-700 disabled:opacity-50 transition; }
 .btn-ghost { @apply inline-flex items-center justify-center gap-2 rounded-xl border border-pulse-200 bg-white px-4 py-2.5 font-semibold text-pulse-700 hover:bg-pulse-50 disabled:opacity-50 transition; }
 .input { @apply w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 focus:outline-none focus:ring-2 focus:ring-pulse-400; }
 .label { @apply block text-sm font-semibold text-slate-700 mb-1; }
 .leaflet-container { font-family: inherit; z-index: 0; }
+
+html { scroll-behavior: smooth; }
+::selection { background: #99f6e4; }
+input[type="range"] { cursor: pointer; }

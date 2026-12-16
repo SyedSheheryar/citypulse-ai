@@ -148,7 +148,22 @@ starts a new issue, which is also what feeds recurrence/hotspot analysis.
 8. The priority score is computed from the resulting severity/safety values (AI or
    manual) plus location, report count and age.
 
-### Insights summary
+### Resolution verification (before vs after photo)
+
+When a field-team member resolves an issue with a resolution photo, the server sends
+**both** photos (original evidence first, resolution second) plus the category to Gemini
+with a strict-JSON prompt (exact text in `AI_USAGE.md`): verdict
+`resolved|partially_resolved|not_resolved|unclear`, confidence 0–1, evidence,
+limitations. Field/citizen text is framed as untrusted data. The response is validated
+field-by-field; anything invalid is discarded. The result is stored as JSON in
+`AiLog.detail` (`kind = resolution_verification`) — **no schema change** — and mirrored
+as a `CITYPULSE AI` entry on the audit timeline. On no key / timeout / invalid output /
+placeholder photo, the stored verdict is `null` and the UI shows **"AI verification
+unavailable — authority to confirm manually"**. Verification runs after the status
+update and can never block resolution; the authority can **confirm manually**
+(`resolution_confirmation` log) or **reopen** the issue, both server-side RBAC actions.
+
+### Authority daily briefing + insights summary
 
 Aggregated statistics (hotspots, category counts, forecast) are computed
 deterministically from the database first. Gemini is then asked to summarise **only
@@ -156,6 +171,14 @@ those provided statistics** in ≤ 180 words (exact prompt in `AI_USAGE.md`), wi
 explicit instruction not to invent numbers. If no key is available or the call fails,
 a clearly labelled **offline fallback summary** generated from the same statistics is
 shown instead.
+
+The **daily briefing** (`lib/briefing.ts`) extends this: open/Critical/High counts,
+SLA-overdue totals by band (Critical >2d, High >5d, Medium >10d, Low >20d — `lib/sla.ts`),
+the top recurrence hotspot and the top three priority-queue actions are computed from the
+database, then Gemini returns strict JSON `{english, urdu}` rephrasing only those numbers.
+Invalid output or no key → a labelled offline rule-based briefing in both languages from
+the same statistics. The response carries `generatedAt` and a data-basis note; both calls
+are logged in `AiLog` (`summary`, `briefing`). Authority-only (server RBAC).
 
 ### Predictive maintenance (deterministic, not black-box)
 
@@ -179,7 +202,7 @@ reported ──► verified ──► assigned ──► in progress ──► r
 |---|---|
 | Public visitor | View home overview, track an issue by code, view insights |
 | Citizen | Report faults, track own reports, view timelines |
-| Authority | Dashboard queue + filters + analytics, verify/reject, assign department/field team |
+| Authority | Dashboard queue + filters + analytics, verify/reject, assign, daily briefing, confirm/reopen resolutions |
 | Field team | View assigned tasks, update status, upload resolution photo |
 
 Every transition writes a `StatusEvent` (actor, from/to, note, timestamp), so the

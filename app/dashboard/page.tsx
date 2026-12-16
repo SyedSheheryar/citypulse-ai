@@ -3,7 +3,8 @@ import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { api, fetchMe, Me } from "@/lib/client";
 import MapView from "@/components/MapView";
-import { IssueCard } from "@/components/IssueBits";
+import { IssueCard, CardSkeletons } from "@/components/IssueBits";
+import { SLA_LEGEND } from "@/lib/sla";
 import { CATEGORIES, STATUSES, STATUS_LABEL, categoryById } from "@/lib/constants";
 
 export default function Dashboard() {
@@ -12,17 +13,25 @@ export default function Dashboard() {
   const [areas, setAreas] = useState<any[]>([]);
   const [stats, setStats] = useState<any>(null);
   const [f, setF] = useState({ areaId: "", category: "", status: "", band: "" });
+  const [briefing, setBriefing] = useState<any>(null);
+  const [briefBusy, setBriefBusy] = useState(false); const [briefError, setBriefError] = useState("");
+  const [loading, setLoading] = useState(true);
+  async function generateBriefing() {
+    setBriefBusy(true); setBriefError("");
+    try { const d = await api("/api/insights/summary", { method: "POST" }); setBriefing(d.briefing); }
+    catch (err: any) { setBriefError(err.message); } finally { setBriefBusy(false); }
+  }
   useEffect(() => { fetchMe().then(setMe);
     api("/api/areas").then((d) => setAreas(d.areas)).catch(() => {});
     api("/api/stats").then(setStats).catch(() => {}); }, []);
   useEffect(() => {
     const q = new URLSearchParams(Object.entries(f).filter(([, v]) => v) as any);
-    api("/api/issues?" + q).then((d) => setIssues(d.issues)).catch(() => {});
+    setLoading(true); api("/api/issues?" + q).then((d) => setIssues(d.issues)).catch(() => {}).finally(() => setLoading(false));
   }, [f]);
   const pins = useMemo(() => issues.map((i) => ({ id: i.id, lat: i.lat, lng: i.lng,
     title: i.title, category: i.aiCategory || i.category, band: i.priorityBand,
-    href: `/issues/${i.id}`, sub: `${i.areaName} · ${STATUS_LABEL[i.status]} · ${i.priorityBand} ${i.priorityScore}` })), [issues]);
-  if (me === undefined) return <p>Loading…</p>;
+    weight: i.priorityScore, href: `/issues/${i.id}`, sub: `${i.areaName} · ${STATUS_LABEL[i.status]} · ${i.priorityBand} ${i.priorityScore}` })), [issues]);
+  if (me === undefined) return <div className="space-y-4"><div className="h-8 w-72 animate-pulse rounded-xl bg-pulse-100" /><CardSkeletons /></div>;
   if (!me || me.role !== "authority") return (
     <div className="card mx-auto max-w-lg space-y-3 text-center">
       <h1 className="text-xl font-extrabold">City Operations Dashboard</h1>
@@ -33,6 +42,27 @@ export default function Dashboard() {
   return (
     <div className="space-y-5">
       <h1 className="text-2xl font-extrabold">City Operations Dashboard</h1>
+      <section className="card space-y-3 border-l-4 border-l-amber2">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="font-extrabold">🗞️ Authority daily briefing <span className="font-semibold text-slate-500">(English + اردو)</span></h2>
+          <button className="btn" disabled={briefBusy} onClick={generateBriefing}>
+            {briefBusy ? "Generating…" : "Generate today's briefing"}</button>
+        </div>
+        {briefError && <p className="rounded-xl bg-red-50 p-3 text-sm font-semibold text-red-700">{briefError}</p>}
+        {briefing ? (<>
+          <p className="text-xs font-semibold text-pulse-700">
+            {briefing.source === "gemini" ? `🤖 AI briefing (Gemini ${briefing.model})` : "Offline rule-based briefing"}
+            {" · generated "}{new Date(briefing.generatedAt).toLocaleString()}</p>
+          {briefing.note && <p className="text-sm text-amber-700">{briefing.note}</p>}
+          <p className="leading-relaxed">{briefing.english}</p>
+          <p dir="rtl" lang="ur" className="rounded-2xl bg-pulse-50 p-3 text-right leading-loose">{briefing.urdu}</p>
+          <p className="text-xs text-slate-500">Data basis: {briefing.basis} Every number comes from the stored issue database.</p>
+        </>) : (
+          <p className="text-sm text-slate-600">One click summarises open and Critical counts, SLA-overdue issues,
+            the top recurrence hotspot and the first three recommended actions — in English and Urdu,
+            using exact database numbers only. If Gemini is unavailable, a clearly labelled offline
+            rule-based briefing from the same numbers is shown instead.</p>)}
+      </section>
       {stats && (
         <section className="grid gap-3 sm:grid-cols-3">
           <div className="card">
@@ -81,14 +111,14 @@ export default function Dashboard() {
             <option value="">All priorities</option>{["Critical","High","Medium","Low"].map((b) => <option key={b}>{b}</option>)}
           </select></div>
       </section>
-      <MapView pins={pins} height={340} />
+      <MapView pins={pins} height={340} heatToggle />
       <section className="space-y-3">
         <h2 className="text-xl font-extrabold">Priority queue ({issues.length})</h2>
-        <p className="text-sm text-slate-500">Sorted by explainable priority score, highest first. Open an issue to verify, assign, or inspect the AI analysis and score breakdown.</p>
+        <p className="text-sm text-slate-500">Sorted by explainable priority score, highest first. Open an issue to verify, assign, or inspect the AI analysis and score breakdown. {SLA_LEGEND}</p>
         <div className="grid gap-3 sm:grid-cols-2">
           {issues.map((i) => <IssueCard key={i.id} issue={i} />)}
         </div>
-        {!issues.length && <p className="text-slate-500">No issues match these filters.</p>}
+        {loading ? <CardSkeletons /> : !issues.length && <p className="text-slate-500">No issues match these filters.</p>}
       </section>
     </div>
   );

@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { api, fetchMe, Me } from "@/lib/client";
 import MapView from "@/components/MapView";
 import { categoryById, fmtPKR } from "@/lib/constants";
+import { CardSkeletons } from "@/components/IssueBits";
 
 export default function Insights() {
   const [data, setData] = useState<any>(null);
@@ -16,11 +17,11 @@ export default function Insights() {
     try { setAiSummary(await api("/api/insights/summary", { method: "POST" })); }
     catch (err: any) { setError(err.message); } finally { setBusy(false); }
   }
-  if (!data) return <p>{error || "Loading predictive insights…"}</p>;
+  if (!data) return error ? <p className="rounded-xl bg-red-50 p-4 font-semibold text-red-700">{error}</p> : <div className="space-y-4"><div className="h-8 w-80 animate-pulse rounded-xl bg-pulse-100" /><CardSkeletons /></div>;
   const pins = data.hotspots.map((h: any, idx: number) => ({
     id: idx, lat: h.lat, lng: h.lng, title: `${categoryById(h.category).en} — ${h.areaName}`,
     category: h.category, band: h.forecastNext30 >= 3 ? "Critical" : h.forecastNext30 >= 1.5 ? "High" : "Medium",
-    sub: `${h.total} reports · ~${h.forecastNext30} expected next 30 days` }));
+    weight: Math.min(100, h.forecastNext30 * 30), sub: `${h.total} reports · ~${h.forecastNext30} expected next 30 days` }));
   return (
     <div className="space-y-5">
       <h1 className="text-2xl font-extrabold">Predictive Maintenance &amp; Insights</h1>
@@ -45,6 +46,17 @@ export default function Insights() {
             </p>
             {aiSummary.note && <p className="text-sm text-amber-700">{aiSummary.note}</p>}
             <p className="leading-relaxed">{aiSummary.summary}</p>
+            {aiSummary.briefing && (
+              <div className="space-y-2 rounded-2xl bg-pulse-50 p-3">
+                <p className="text-xs font-semibold text-pulse-700">
+                  {aiSummary.briefing.source === "gemini"
+                    ? `🤖 Daily briefing (Gemini ${aiSummary.briefing.model})` : "Offline rule-based daily briefing"}
+                  {" · generated "}{new Date(aiSummary.briefing.generatedAt).toLocaleString()}</p>
+                {aiSummary.briefing.note && <p className="text-sm text-amber-700">{aiSummary.briefing.note}</p>}
+                <p className="leading-relaxed">{aiSummary.briefing.english}</p>
+                <p dir="rtl" lang="ur" className="text-right leading-loose">{aiSummary.briefing.urdu}</p>
+                <p className="text-xs text-slate-500">Data basis: {aiSummary.briefing.basis}</p>
+              </div>)}
           </>
         ) : (
           <>
@@ -54,11 +66,11 @@ export default function Insights() {
         )}
         {me?.role === "authority"
           ? <button className="btn" disabled={busy} onClick={generate}>
-              {busy ? "Generating…" : "🤖 Generate AI summary (Gemini)"}</button>
+              {busy ? "Generating…" : "🤖 Generate AI summary + daily briefing (EN/UR)"}</button>
           : <p className="text-xs text-slate-500">Log in as the city authority to generate a Gemini AI summary. Without a Gemini key, the labelled offline summary above is used — never fabricated AI text.</p>}
         {error && <p className="rounded-xl bg-red-50 p-3 text-sm font-semibold text-red-700">{error}</p>}
       </section>
-      <MapView pins={pins} height={360} />
+      <MapView pins={pins} height={360} heatToggle />
       <section className="space-y-3">
         <h2 className="text-xl font-extrabold">Recurrence hotspots</h2>
         <div className="overflow-x-auto rounded-2xl border border-pulse-100 bg-white">

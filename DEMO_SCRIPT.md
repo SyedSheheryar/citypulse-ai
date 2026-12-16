@@ -77,12 +77,15 @@ one filter (e.g. category = Pothole, or priority = Critical/High). Open the issu
 ### 1:50–2:15 — Field team resolves with photo
 
 **Clicks:** Sign out → login `field@citypulse.demo` / `demo1234` → **Field** (`/field`).
-Open the assigned task → mark **In progress** → upload `repaired.jpg` → mark
-**Resolved**.
+Open the assigned task → mark **In progress** → upload `repaired.jpg` → **Mark resolved
++ AI verify**. Wait for the verdict badge, then drag the **before/after slider**.
 
 **Say:**
-> "The field team sees only its assigned tasks. They mark it in progress, then
-> resolved — with a resolution photo, so 'fixed' is evidenced, not just claimed."
+> "The field team sees only its assigned tasks. They resolve with a photo — and AI
+> compares it with the original evidence photo and gives a verdict: resolved, partially,
+> not resolved, or unclear, with confidence and evidence. Drag the slider: before,
+> after. If AI is ever unavailable, it says so and the authority confirms manually —
+> the verdict never blocks the repair, and nothing is fabricated."
 
 ### 2:15–2:35 — Citizen tracking timeline
 
@@ -96,14 +99,17 @@ show the timeline top to bottom.
 
 ### 2:35–2:55 — Insights: hotspot + forecast
 
-**Clicks:** **Insights** (`/insights`). Point to the top hotspot on the ranking/map,
-the 30-day forecast with its assumptions, a PKR cost-estimate range, and the AI summary.
+**Clicks:** **Dashboard** → **Generate today's briefing** (show English + Urdu, note the
+generated-at time and data basis; toggle the map **Heatmap** on briefly, point to an
+**Overdue** SLA badge). Then **Insights** (`/insights`): top hotspot, 30-day forecast
+with assumptions, PKR cost-estimate range, AI summary.
 
 **Say:**
-> "Finally, prediction. CITYPULSE finds recurring hotspots by area and category — if
-> drainage fails in the same street every month, fix the line, not the leak. There's a
-> transparent 30-day forecast with stated assumptions, PKR repair-cost estimates
-> labelled as estimates, and a plain-language AI summary for decision-makers."
+> "Each morning the authority gets a briefing in English and Urdu — open and Critical
+> counts, what's overdue against its SLA, the top hotspot, and the first three actions —
+> every number from the database, never invented. And prediction: recurring hotspots by
+> area and category, a transparent 30-day forecast with stated assumptions, and PKR
+> repair-cost estimates labelled as estimates. Fix the line, not just the leak."
 
 ### 2:55–3:00 — Closing impact / scalability
 

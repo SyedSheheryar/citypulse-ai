@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { api, fetchMe, compressPhoto, Me } from "@/lib/client";
 import MapView from "@/components/MapView";
-import { StatusBadge, BandBadge, ScoreBreakdown, Timeline, AiStatusLabel, CostEstimate } from "@/components/IssueBits";
+import { StatusBadge, BandBadge, ScoreBreakdown, Timeline, AiStatusLabel, CostEstimate, BeforeAfter, VerdictBadge, SlaBadge, CardSkeletons } from "@/components/IssueBits";
 import { categoryById } from "@/lib/constants";
 
 export default function IssueDetail({ params }: { params: { id: string } }) {
@@ -36,7 +36,7 @@ export default function IssueDetail({ params }: { params: { id: string } }) {
     catch (err: any) { setError(err.message); } finally { setBusy(false); }
   }
   if (error && !issue) return <p className="rounded-xl bg-red-50 p-4 font-semibold text-red-700">{error}</p>;
-  if (!issue) return <p>Loading issue…</p>;
+  if (!issue) return <div className="space-y-4"><div className="h-8 w-96 max-w-full animate-pulse rounded-xl bg-pulse-100" /><CardSkeletons count={2} /></div>;
   const c = categoryById(issue.aiCategory || issue.category);
   const own = me && issue.reporterId === me.id;
   return (
@@ -47,6 +47,7 @@ export default function IssueDetail({ params }: { params: { id: string } }) {
         <StatusBadge status={issue.status} />
         <BandBadge band={issue.priorityBand} score={issue.priorityScore} />
         {issue.isSample && <span className="rounded bg-slate-200 px-2 py-0.5 text-xs font-bold">SAMPLE / SIMULATED</span>}
+        <SlaBadge issue={issue} /><VerdictBadge issue={issue} />
       </div>
       <p className="text-sm text-slate-500">
         Tracking code <span className="font-mono font-bold">{issue.trackingCode}</span> · {c.en} · {issue.areaName} ·
@@ -56,12 +57,26 @@ export default function IssueDetail({ params }: { params: { id: string } }) {
       </p>
       <div className="grid gap-5 lg:grid-cols-2">
         <div className="space-y-5">
-          {issue.photoData
-            ? <img src={issue.photoData} alt="Evidence photo" className="w-full rounded-2xl border object-cover" />
+          {issue.photoData || issue.resolutionPhotoData
+            ? <BeforeAfter before={issue.photoData} after={issue.resolutionPhotoData} />
             : <div className="card text-slate-500">No evidence photo attached.</div>}
-          {issue.resolutionPhotoData && (
-            <div><p className="mb-1 font-bold text-pulse-700">✅ Resolution photo</p>
-            <img src={issue.resolutionPhotoData} alt="Resolution" className="w-full rounded-2xl border object-cover" /></div>)}
+          {(issue.resolutionVerification || issue.resolutionConfirmation) && (
+            <section className="card space-y-2 border-l-4 border-l-pulse-500">
+              <h2 className="font-extrabold">🔍 AI resolution verification</h2>
+              <VerdictBadge issue={issue} />
+              {issue.resolutionVerification?.evidence &&
+                <p className="text-sm"><b>Evidence:</b> {issue.resolutionVerification.evidence}</p>}
+              {issue.resolutionVerification?.limitations &&
+                <p className="text-sm text-slate-500"><b>Limitations:</b> {issue.resolutionVerification.limitations}</p>}
+              {issue.resolutionVerification?.at &&
+                <p className="text-xs text-slate-500">Checked {new Date(issue.resolutionVerification.at).toLocaleString()}
+                  {issue.resolutionVerification.model && issue.resolutionVerification.model !== "none"
+                    ? ` · Gemini ${issue.resolutionVerification.model}` : ""}. The verdict never blocks
+                  the workflow — the authority can confirm or reopen manually below.</p>}
+              {issue.resolutionConfirmation?.confirmed &&
+                <p className="text-sm font-semibold text-pulse-700">✔ Confirmed manually by {issue.resolutionConfirmation.by}
+                  {issue.resolutionConfirmation.at ? ` · ${new Date(issue.resolutionConfirmation.at).toLocaleString()}` : ""}</p>}
+            </section>)}
           <MapView height={280} center={{ lat: issue.lat, lng: issue.lng }}
             pins={[{ id: issue.id, lat: issue.lat, lng: issue.lng, title: issue.title,
               category: issue.aiCategory || issue.category, band: issue.priorityBand,
@@ -108,6 +123,10 @@ export default function IssueDetail({ params }: { params: { id: string } }) {
                     <button className="btn" disabled={busy} onClick={() => act("verify")}>✔ Verify</button>
                     <button className="btn-ghost" disabled={busy} onClick={() => act("reject")}>Reject</button></>}
                   {issue.status === "verified" && <button className="btn-ghost" disabled={busy} onClick={() => act("reject")}>Reject</button>}
+                  {issue.status === "resolved" && <>
+                    {!issue.resolutionConfirmation?.confirmed &&
+                      <button className="btn" disabled={busy} onClick={() => act("confirm_resolution")}>✔ Confirm resolution manually</button>}
+                    <button className="btn-ghost" disabled={busy} onClick={() => act("reopen")}>↩ Reopen for further work</button></>}
                 </div>
                 {issue.status === "verified" && (
                   <div className="grid gap-2 sm:grid-cols-2">
@@ -137,9 +156,12 @@ export default function IssueDetail({ params }: { params: { id: string } }) {
                       onChange={async (e) => { const f = e.target.files?.[0];
                         if (f) try { setResolutionPhoto(await compressPhoto(f)); } catch (err: any) { setError(err.message); } }} />
                     {resolutionPhoto && <img src={resolutionPhoto} alt="Resolution preview" className="max-h-44 rounded-xl border" />}
+                    <p className="text-xs text-slate-500">On resolve, AI compares this photo with the original evidence
+                      photo and records a verdict (resolved / partially / not resolved / unclear) with confidence.
+                      If AI is unavailable, it is labelled for manual authority confirmation — resolution is never blocked.</p>
                     <button className="btn w-full" disabled={busy}
                       onClick={() => act("resolve", { resolutionPhotoData: resolutionPhoto || undefined })}>
-                      ✅ Mark resolved</button>
+                      ✅ Mark resolved + AI verify</button>
                   </div>)}
               </div>)}
           </section>
