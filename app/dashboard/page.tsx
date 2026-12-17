@@ -41,21 +41,24 @@ export default function Dashboard() {
   const maxTrend = Math.max(1, ...(stats?.trend || []).map((t: any) => t.count));
   return (
     <div className="space-y-5">
-      <h1 className="text-2xl font-extrabold">City Operations Dashboard</h1>
+      <div>
+        <h1 className="page-title">City Operations Dashboard</h1>
+        <p className="page-sub">Verify citizen reports, follow the explainable priority queue, and assign repairs to departments and field teams.</p>
+      </div>
       <section className="card space-y-3 border-l-4 border-l-amber2">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="font-extrabold">🗞️ Authority daily briefing <span className="font-semibold text-slate-500">(English + اردو)</span></h2>
-          <button className="btn" disabled={briefBusy} onClick={generateBriefing}>
-            {briefBusy ? "Generating…" : "Generate today's briefing"}</button>
+          <button className="btn" disabled={briefBusy} aria-busy={briefBusy} onClick={generateBriefing}>
+            {briefBusy && <span className="spinner" aria-hidden />}{briefBusy ? "Generating…" : "Generate today's briefing"}</button>
         </div>
-        {briefError && <p className="rounded-xl bg-red-50 p-3 text-sm font-semibold text-red-700">{briefError}</p>}
+        {briefError && <div className="error-box" role="alert">{briefError} <button type="button" onClick={generateBriefing} className="ml-2 font-bold underline">Retry</button></div>}
         {briefing ? (<>
           <p className="text-xs font-semibold text-pulse-700">
             {briefing.source === "gemini" ? `🤖 AI briefing (Gemini ${briefing.model})` : "Offline rule-based briefing"}
             {" · generated "}{new Date(briefing.generatedAt).toLocaleString()}</p>
           {briefing.note && <p className="text-sm text-amber-700">{briefing.note}</p>}
-          <p className="leading-relaxed">{briefing.english}</p>
-          <p dir="rtl" lang="ur" className="rounded-2xl bg-pulse-50 p-3 text-right leading-loose">{briefing.urdu}</p>
+          <div><h3 className="mb-1 text-xs font-bold uppercase tracking-wider text-slate-500">English</h3><p className="leading-relaxed">{briefing.english}</p></div>
+          <div className="rounded-2xl bg-pulse-50 p-3"><h3 dir="rtl" lang="ur" className="mb-1 text-right text-xs font-bold text-slate-500">اردو خلاصہ</h3><p dir="rtl" lang="ur" className="text-right leading-loose">{briefing.urdu}</p></div>
           <p className="text-xs text-slate-500">Data basis: {briefing.basis} Every number comes from the stored issue database.</p>
         </>) : (
           <p className="text-sm text-slate-600">One click summarises open and Critical counts, SLA-overdue issues,
@@ -82,7 +85,7 @@ export default function Dashboard() {
           </div>
           <div className="card">
             <h2 className="font-bold">Reports trend (8 weeks)</h2>
-            <div className="mt-3 flex h-24 items-end gap-1.5">
+            <div className="mt-3 flex h-24 items-end gap-1.5" role="img" aria-label={"Reports per week, oldest to newest: " + stats.trend.map((t: any) => `${t.label} ${t.count}`).join(", ")}>
               {stats.trend.map((t: any) => (
                 <div key={t.label} className="flex flex-1 flex-col items-center gap-1">
                   <div className="w-full rounded-t bg-pulse-500" style={{ height: `${(t.count / maxTrend) * 80 + 4}px` }} title={`${t.label}: ${t.count}`} />
@@ -93,32 +96,48 @@ export default function Dashboard() {
           </div>
         </section>
       )}
-      <section className="card grid gap-3 sm:grid-cols-4">
-        <div><label className="label">Area</label>
-          <select className="input" value={f.areaId} onChange={(e) => setF({ ...f, areaId: e.target.value })}>
+      <section className="card space-y-3" aria-label="Filter the priority queue">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="font-extrabold">Filter queue</h2>
+          <div className="flex items-center gap-3 text-sm">
+            <span className="font-semibold text-slate-500" aria-live="polite">{loading ? "Loading…" : `${issues.length} issue${issues.length === 1 ? "" : "s"} shown`}</span>
+            {(f.areaId || f.category || f.status || f.band) &&
+              <button type="button" onClick={() => setF({ areaId: "", category: "", status: "", band: "" })}
+                className="font-bold text-pulse-700 hover:underline">✕ Clear filters</button>}
+          </div>
+        </div>
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <div><label className="label" htmlFor="flt-area">Area</label>
+          <select id="flt-area" className="input" value={f.areaId} onChange={(e) => setF({ ...f, areaId: e.target.value })}>
             <option value="">All areas</option>{areas.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
           </select></div>
-        <div><label className="label">Category</label>
-          <select className="input" value={f.category} onChange={(e) => setF({ ...f, category: e.target.value })}>
+        <div><label className="label" htmlFor="flt-category">Category</label>
+          <select id="flt-category" className="input" value={f.category} onChange={(e) => setF({ ...f, category: e.target.value })}>
             <option value="">All categories</option>{CATEGORIES.map((c) => <option key={c.id} value={c.id}>{c.en}</option>)}
           </select></div>
-        <div><label className="label">Status</label>
-          <select className="input" value={f.status} onChange={(e) => setF({ ...f, status: e.target.value })}>
+        <div><label className="label" htmlFor="flt-status">Status</label>
+          <select id="flt-status" className="input" value={f.status} onChange={(e) => setF({ ...f, status: e.target.value })}>
             <option value="">All statuses</option>{STATUSES.map((s) => <option key={s} value={s}>{STATUS_LABEL[s]}</option>)}
           </select></div>
-        <div><label className="label">Priority</label>
-          <select className="input" value={f.band} onChange={(e) => setF({ ...f, band: e.target.value })}>
+        <div><label className="label" htmlFor="flt-band">Priority</label>
+          <select id="flt-band" className="input" value={f.band} onChange={(e) => setF({ ...f, band: e.target.value })}>
             <option value="">All priorities</option>{["Critical","High","Medium","Low"].map((b) => <option key={b}>{b}</option>)}
           </select></div>
+        </div>
       </section>
       <MapView pins={pins} height={340} heatToggle />
       <section className="space-y-3">
-        <h2 className="text-xl font-extrabold">Priority queue ({issues.length})</h2>
+        <h2 className="section-title">Priority queue <span className="text-pulse-600">({issues.length})</span></h2>
         <p className="text-sm text-slate-500">Sorted by explainable priority score, highest first. Open an issue to verify, assign, or inspect the AI analysis and score breakdown. {SLA_LEGEND}</p>
         <div className="grid gap-3 sm:grid-cols-2">
           {issues.map((i) => <IssueCard key={i.id} issue={i} />)}
         </div>
-        {loading ? <CardSkeletons /> : !issues.length && <p className="text-slate-500">No issues match these filters.</p>}
+        {loading ? <CardSkeletons /> : !issues.length && (
+          <div className="empty-state">
+            <p className="font-semibold text-slate-700">No issues match these filters</p>
+            <p className="mt-1 text-sm">Try a different area, category, status or priority.</p>
+            <button type="button" onClick={() => setF({ areaId: "", category: "", status: "", band: "" })} className="btn-ghost mt-3">Clear all filters</button>
+          </div>)}
       </section>
     </div>
   );

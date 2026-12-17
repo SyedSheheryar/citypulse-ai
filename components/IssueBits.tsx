@@ -6,13 +6,13 @@ import { bandColor } from "@/lib/priority";
 import { timeAgo } from "@/lib/client";
 
 export function BandBadge({ band, score }: { band: string; score?: number }) {
-  return <span className="rounded-full px-2.5 py-0.5 text-xs font-bold text-white"
+  return <span className="badge shrink-0 text-white" title={`Priority band ${band}${score !== undefined ? `, score ${score} of 100` : ""}`}
     style={{ background: bandColor(band) }}>{band}{score !== undefined ? ` · ${score}` : ""}</span>;
 }
 export function StatusBadge({ status }: { status: string }) {
   const colors: Record<string,string> = { reported:"#d97706", verified:"#2563eb", assigned:"#7c3aed",
     in_progress:"#0d9488", resolved:"#16a34a", rejected:"#64748b" };
-  return <span className="rounded-full px-2.5 py-0.5 text-xs font-bold text-white"
+  return <span className="badge shrink-0 text-white"
     style={{ background: colors[status] || "#475569" }}>{STATUS_LABEL[status] || status}</span>;
 }
 export function AiStatusLabel({ issue }: { issue: any }) {
@@ -27,18 +27,18 @@ export function AiStatusLabel({ issue }: { issue: any }) {
 export function IssueCard({ issue }: { issue: any }) {
   const c = categoryById(issue.aiCategory || issue.category);
   return (
-    <Link href={`/issues/${issue.id}`} className="card block hover:shadow-md transition">
+    <Link href={`/issues/${issue.id}`} aria-label={`${issue.title} — ${issue.priorityBand} priority, ${STATUS_LABEL[issue.status] || issue.status}`} className="card card-hover block focus-visible:outline-amber2">
       <div className="flex items-start justify-between gap-2">
-        <div className="font-bold leading-snug">{c.icon} {issue.title}</div>
+        <div className="line-clamp-2 font-bold leading-snug text-pulse-900" title={issue.title}><span aria-hidden>{c.icon}</span> {issue.title}</div>
         <BandBadge band={issue.priorityBand} score={issue.priorityScore} />
       </div>
       <div className="mt-1.5 flex flex-wrap items-center gap-2 text-xs text-slate-500">
         <StatusBadge status={issue.status} />
-        <span>{c.en}</span><span>·</span><span>{issue.areaName}</span><span>·</span>
-        <span>{timeAgo(issue.createdAt)}</span><span>·</span>
+        <span>{c.en}</span><span aria-hidden>·</span><span>{issue.areaName}</span><span aria-hidden>·</span>
+        <span>{timeAgo(issue.createdAt)}</span><span aria-hidden>·</span>
         <span>{issue.reportCount} report{issue.reportCount > 1 ? "s" : ""}</span>
-        <span className="font-mono">{issue.trackingCode}</span>
-        {issue.isSample && <span className="rounded bg-slate-200 px-1.5 py-0.5 font-bold">SAMPLE</span>}
+        <span className="font-mono" title="Tracking code">{issue.trackingCode}</span>
+        {issue.isSample && <span className="rounded bg-slate-200 px-1.5 py-0.5 font-bold text-slate-600" title="Seeded sample/simulated data">SAMPLE</span>}
       </div>
       <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
         <AiStatusLabel issue={issue} /><SlaBadge issue={issue} /><VerdictBadge issue={issue} />
@@ -62,12 +62,13 @@ export function ScoreBreakdown({ issue }: { issue: any }) {
       <div className="mt-2 space-y-1.5">
         {rows.map(([label, val, max]) => (
           <div key={label} className="flex items-center gap-2 text-sm">
-            <span className="w-44 shrink-0 text-slate-600">{label}</span>
-            <div className="h-2.5 flex-1 rounded-full bg-slate-200">
-              <div className="h-2.5 rounded-full" style={{ width: `${((val || 0) / max) * 100}%`,
+            <span className="w-32 shrink-0 text-slate-600 sm:w-44">{label}</span>
+            <div className="h-2.5 flex-1 overflow-hidden rounded-full bg-slate-200" role="progressbar"
+              aria-label={label} aria-valuemin={0} aria-valuemax={max} aria-valuenow={val || 0}>
+              <div className="h-full rounded-full transition-[width] duration-500" style={{ width: `${((val || 0) / max) * 100}%`,
                 background: bandColor(issue.priorityBand) }} />
             </div>
-            <span className="w-16 text-right font-mono text-xs">{val ?? 0} / {max}</span>
+            <span className="w-16 shrink-0 whitespace-nowrap text-right font-mono text-xs tabular-nums">{val ?? 0} / {max}</span>
           </div>))}
       </div>
       <p className="mt-2 text-xs text-slate-500">Explainable formula: severity 35 + safety 25 +
@@ -84,7 +85,7 @@ export function Timeline({ events }: { events: any[] }) {
           <span className="absolute -left-[27px] top-1 h-3 w-3 rounded-full bg-pulse-500 ring-2 ring-white" />
           <div className="flex flex-wrap items-center gap-2">
             <StatusBadge status={e.toStatus} />
-            <span className="text-xs text-slate-500">{new Date(e.createdAt).toLocaleString()} · {e.actorLabel}</span>
+            <span className="text-xs text-slate-500">{new Date(e.createdAt).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })} · {e.actorLabel}</span>
           </div>
           {e.note && <p className="mt-0.5 text-sm text-slate-600">{e.note}</p>}
         </li>))}
@@ -102,10 +103,10 @@ export function SlaBadge({ issue }: { issue: any }) {
   if (!sla || ["resolved", "rejected"].includes(issue.status)) return null;
   if (sla.overdue)
     return <span title={`SLA target for ${issue.priorityBand} is ${sla.limitDays} days; this issue is ${sla.ageDays} days old.`}
-      className="rounded-full bg-red-600 px-2.5 py-0.5 text-xs font-bold text-white">
+      className="badge bg-red-600 text-white">
       ⏰ Overdue {sla.overdueDays}d</span>;
   return <span title={`SLA target for ${issue.priorityBand} is ${sla.limitDays} days; this issue is ${sla.ageDays} days old.`}
-    className="rounded-full bg-pulse-100 px-2.5 py-0.5 text-xs font-semibold text-pulse-700">
+    className="badge bg-pulse-100 font-semibold text-pulse-700">
     {sla.ageDays}d old · SLA {sla.limitDays}d</span>;
 }
 
@@ -118,14 +119,14 @@ const VERDICT_UI: Record<string, { label: string; bg: string }> = {
 export function VerdictBadge({ issue }: { issue: any }) {
   const v = issue.resolutionVerification;
   if (issue.resolutionConfirmation?.confirmed)
-    return <span className="rounded-full bg-pulse-700 px-2.5 py-0.5 text-xs font-bold text-white">
+    return <span className="badge bg-pulse-700 text-white">
       ✔ Authority confirmed resolution</span>;
   if (!v) return null;
   if (!v.verdict)
-    return <span className="rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-bold text-amber-800">
+    return <span className="badge bg-amber-100 text-amber-800">
       AI verification unavailable — authority to confirm manually</span>;
   const ui = VERDICT_UI[v.verdict] || VERDICT_UI.unclear;
-  return <span className="rounded-full px-2.5 py-0.5 text-xs font-bold text-white" style={{ background: ui.bg }}>
+  return <span className="badge text-white" style={{ background: ui.bg }}>
     {ui.label}{v.confidence !== null && v.confidence !== undefined
       ? ` · ${Math.round(v.confidence * 100)}%` : ""}</span>;
 }
@@ -138,13 +139,13 @@ export function BeforeAfter({ before, after }: { before?: string | null; after?:
   if (!before || !after) return (
     <div>
       <p className="mb-1 font-bold text-pulse-700">{after ? "✅ Resolution photo" : "📸 Evidence photo"}</p>
-      <img src={(after || before) as string} alt={after ? "Resolution" : "Evidence"}
-        className="w-full rounded-2xl border object-cover" />
+      <img src={(after || before) as string} alt={after ? "Resolution photo" : "Evidence photo"}
+        className="max-h-[28rem] w-full rounded-2xl border border-pulse-100 object-cover" />
     </div>);
   return (
     <div>
-      <div className="relative overflow-hidden rounded-2xl border select-none">
-        <img src={after} alt="After — resolution photo" className="block w-full object-cover" draggable={false} />
+      <div className="relative select-none overflow-hidden rounded-2xl border border-pulse-100 bg-slate-100">
+        <img src={after} alt="After — resolution photo" className="block max-h-[28rem] w-full object-cover" draggable={false} />
         <div className="absolute inset-0 overflow-hidden" style={{ width: `${pos}%` }}>
           <img src={before} alt="Before — evidence photo" draggable={false}
             className="absolute inset-0 h-full object-cover"
@@ -152,10 +153,11 @@ export function BeforeAfter({ before, after }: { before?: string | null; after?:
         </div>
         <span className="absolute left-2 top-2 rounded bg-black/60 px-2 py-0.5 text-xs font-bold text-white">BEFORE</span>
         <span className="absolute right-2 top-2 rounded bg-pulse-700/90 px-2 py-0.5 text-xs font-bold text-white">AFTER</span>
-        <div className="absolute inset-y-0 w-1 bg-white shadow" style={{ left: `calc(${pos}% - 2px)` }} />
+        <div aria-hidden className="absolute inset-y-0 w-1 bg-white shadow" style={{ left: `calc(${pos}% - 2px)` }} />
+        <span aria-hidden className="absolute top-1/2 grid h-9 w-9 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full bg-white text-sm font-bold text-pulse-800 shadow-md ring-1 ring-pulse-200" style={{ left: `${pos}%` }}>⇔</span>
       </div>
-      <input type="range" min={0} max={100} value={pos} aria-label="Compare before and after photos"
-        onChange={(e) => setPos(Number(e.target.value))} className="mt-2 w-full accent-pulse-600" />
+      <input type="range" min={0} max={100} value={pos} aria-label="Compare before and after photos" aria-valuetext={`${pos}% before photo shown`}
+        onChange={(e) => setPos(Number(e.target.value))} className="mt-3 min-h-[32px] w-full accent-pulse-600" />
       <p className="text-center text-xs text-slate-500">Drag to compare the original evidence photo with the resolution photo.</p>
     </div>);
 }

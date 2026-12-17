@@ -30,21 +30,34 @@ export default function Field() {
     weight: i.priorityScore, href: `/issues/${i.id}`, sub: `${i.areaName} · ${i.priorityBand} ${i.priorityScore}` }));
   return (
     <div className="space-y-5">
-      <h1 className="text-2xl font-extrabold">Field Team Tasks — {me.name}</h1>
+      <div>
+        <h1 className="page-title">Field Team Tasks</h1>
+        <p className="page-sub">Signed in as <b>{me.name}</b>. Start an assigned repair, then mark it resolved with an after photo for AI verification.</p>
+        <div className="mt-3 flex flex-wrap gap-2 text-sm font-semibold">
+          <span className="badge bg-pulse-100 text-pulse-800">{active.length} active</span>
+          <span className="badge bg-amber-100 text-amber-800">{unassigned.length} awaiting a team member</span>
+          <span className="badge bg-green-100 text-green-800">{done.length} resolved by me</span>
+        </div>
+      </div>
       <MapView pins={pins} height={320} heatToggle />
       <section className="space-y-3">
-        <h2 className="text-xl font-extrabold">My active tasks ({active.length})</h2>
+        <h2 className="section-title">My active tasks <span className="text-pulse-600">({active.length})</span></h2>
         <div className="grid gap-3 sm:grid-cols-2">{active.map((i) => <IssueCard key={i.id} issue={i} />)}</div>
-        {!active.length && <p className="text-slate-500">No active tasks assigned to you right now.</p>}
+        {!active.length && (
+          <div className="empty-state">
+            <p className="font-semibold text-slate-700">No active tasks assigned to you right now 🎉</p>
+            <p className="mt-1 text-sm">New assignments from the authority will appear here and on the map above.</p>
+          </div>)}
       </section>
       {unassigned.length > 0 && (
         <section className="space-y-3">
-          <h2 className="text-xl font-extrabold">Assigned to a department, awaiting a team member ({unassigned.length})</h2>
+          <h2 className="section-title">Awaiting a team member <span className="text-pulse-600">({unassigned.length})</span></h2>
+          <p className="helper">Assigned to a department, not yet to a person. Open one to see its location and priority.</p>
           <div className="grid gap-3 sm:grid-cols-2">{unassigned.map((i) => <IssueCard key={i.id} issue={i} />)}</div>
         </section>)}
       {done.length > 0 && (
         <section className="space-y-3">
-          <h2 className="text-xl font-extrabold">Resolved by me ({done.length})</h2>
+          <h2 className="section-title">Resolved by me <span className="text-pulse-600">({done.length})</span></h2>
           <div className="grid gap-3 sm:grid-cols-2">{done.map((i) => <IssueCard key={i.id} issue={i} />)}</div>
         </section>)}
       <p className="text-sm text-slate-500">Open a task to start work, then mark it resolved with a resolution photo — AI compares it with the original evidence photo and records a verification verdict for the authority. The citizen sees every update on the tracking timeline.</p>

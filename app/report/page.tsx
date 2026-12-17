@@ -30,6 +30,7 @@ export default function Report() {
   const [pin, setPin] = useState<{ lat: number; lng: number } | null>(null);
   const [photo, setPhoto] = useState<string>("");
   const [error, setError] = useState(""); const [busy, setBusy] = useState(false);
+  const [gpsBusy, setGpsBusy] = useState(false); const [copied, setCopied] = useState(false);
   const [result, setResult] = useState<any>(null);
   useEffect(() => { api("/api/areas").then((d) => { setAreas(d.areas);
     if (d.areas[0]) setForm((f) => ({ ...f, areaId: d.areas[0].id })); }).catch(() => {}); }, []);
@@ -41,9 +42,11 @@ export default function Report() {
   }
   function useGps() {
     if (!navigator.geolocation) return setError("GPS is not available in this browser — tap the map instead.");
+    setGpsBusy(true); setError("");
     navigator.geolocation.getCurrentPosition(
-      (pos) => setPin({ lat: pos.coords.latitude, lng: pos.coords.longitude }),
-      () => setError("GPS permission denied — tap the map to drop the pin instead."));
+      (pos) => { setPin({ lat: pos.coords.latitude, lng: pos.coords.longitude }); setGpsBusy(false); },
+      () => { setError("GPS permission denied — tap the map to drop the pin instead."); setGpsBusy(false); },
+      { timeout: 10000 });
   }
   async function submit(e: React.FormEvent) {
     e.preventDefault(); setError("");
@@ -66,7 +69,14 @@ export default function Report() {
             : "✅ Report submitted"}</h1>
           {result.merged && <p className="text-sm text-slate-600">Another citizen already reported the same
             fault within ~150 m, so we added yours as report #{i.reportCount}. More reports raise its priority.</p>}
-          <p>Tracking code: <span className="rounded-lg bg-pulse-900 px-3 py-1 font-mono text-lg font-bold text-white">{i.trackingCode}</span></p>
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="font-semibold">Tracking code:</span>
+            <span className="rounded-lg bg-pulse-900 px-3 py-1 font-mono text-lg font-bold tracking-wide text-white">{i.trackingCode}</span>
+            <button type="button" className="btn-ghost !min-h-[36px] px-3 py-1 text-sm"
+              onClick={async () => { try { await navigator.clipboard.writeText(i.trackingCode); setCopied(true); } catch {} }}>
+              {copied ? "✓ Copied" : "Copy code"}</button>
+          </div>
+          <p className="helper">Save this code — it is how you follow the repair on the Track page, no account needed.</p>
           <p className="font-bold">{i.title}</p>
           <div className="flex flex-wrap gap-2"><BandBadge band={i.priorityBand} score={i.priorityScore} /></div>
           <AiStatusLabel issue={i} />
@@ -84,61 +94,77 @@ export default function Report() {
   return (
     <div className="mx-auto max-w-3xl space-y-4" dir={lang === "ur" ? "rtl" : "ltr"}>
       <div className="flex items-center justify-between">
-        <h1 className="text-2xl font-extrabold">{t.title}</h1>
-        <div className="flex overflow-hidden rounded-xl border border-pulse-200 text-sm font-bold">
-          <button onClick={() => setLang("en")} className={"px-3 py-1.5 " + (lang === "en" ? "bg-pulse-600 text-white" : "bg-white")}>English</button>
-          <button onClick={() => setLang("ur")} className={"px-3 py-1.5 " + (lang === "ur" ? "bg-pulse-600 text-white" : "bg-white")}>اردو</button>
+        <h1 className="page-title">{t.title}</h1>
+        <div dir="ltr" role="group" aria-label="Language / زبان" className="flex shrink-0 overflow-hidden rounded-xl border border-pulse-200 text-sm font-bold">
+          <button type="button" aria-pressed={lang === "en"} onClick={() => setLang("en")} className={"min-h-[40px] px-3 py-1.5 transition " + (lang === "en" ? "bg-pulse-600 text-white" : "bg-white hover:bg-pulse-50")}>English</button>
+          <button type="button" aria-pressed={lang === "ur"} onClick={() => setLang("ur")} className={"min-h-[40px] px-3 py-1.5 transition " + (lang === "ur" ? "bg-pulse-600 text-white" : "bg-white hover:bg-pulse-50")}>اردو</button>
         </div>
       </div>
-      <p className="text-slate-600">{t.sub}</p>
+      <p className="page-sub">{t.sub}</p>
       <form onSubmit={submit} className="card space-y-4">
         <div>
-          <label className="label">{t.photo}</label>
-          <input type="file" accept="image/jpeg,image/png,image/webp" capture="environment"
-            onChange={onPhoto} className="input" />
-          <p className="mt-1 text-xs text-slate-500">{t.photoHint}</p>
-          {photo && <img src={photo} alt="Evidence preview" className="mt-2 max-h-56 rounded-xl border" />}
+          <label className="label" htmlFor="report-photo">{t.photo} <span aria-hidden className="text-red-600">*</span></label>
+          <label htmlFor="report-photo"
+            className={"flex cursor-pointer flex-col items-center justify-center gap-1 rounded-2xl border-2 border-dashed px-4 py-5 text-center transition hover:border-pulse-400 hover:bg-pulse-50 " +
+              (photo ? "border-pulse-400 bg-pulse-50" : "border-pulse-200 bg-white")}>
+            <span aria-hidden className="text-3xl">{photo ? "✅" : "📸"}</span>
+            <span className="font-semibold text-pulse-800">{photo ? (lang === "ur" ? "تصویر منتخب ہے — بدلنے کے لیے کلک کریں" : "Photo selected — tap to change") : (lang === "ur" ? "تصویر لینے یا منتخب کرنے کے لیے کلک کریں" : "Tap to take or choose a photo")}</span>
+            <span className="text-xs text-slate-500">{t.photoHint}</span>
+          </label>
+          <input id="report-photo" type="file" accept="image/jpeg,image/png,image/webp" capture="environment"
+            onChange={onPhoto} className="sr-only" aria-required="true" />
+          {photo && (
+            <div className="relative mt-2">
+              <img src={photo} alt="Evidence preview" className="max-h-56 w-full rounded-xl border border-pulse-100 object-cover" />
+              <button type="button" onClick={() => setPhoto("")}
+                className="absolute right-2 top-2 rounded-full bg-black/65 px-3 py-1.5 text-xs font-bold text-white transition hover:bg-black/80">
+                ✕ {lang === "ur" ? "ہٹائیں" : "Remove"}</button>
+            </div>)}
         </div>
         <div>
-          <label className="label">{t.category}</label>
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+          <span className="label" id="report-category-label">{t.category} <span aria-hidden className="text-red-600">*</span></span>
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3" role="group" aria-labelledby="report-category-label">
             {CATEGORIES.map((c) => (
-              <button type="button" key={c.id} onClick={() => setForm({ ...form, category: c.id })}
-                className={"rounded-xl border px-3 py-2.5 text-left text-sm font-semibold " +
-                  (form.category === c.id ? "border-pulse-600 bg-pulse-100 text-pulse-800" : "border-slate-300 bg-white")}>
-                {c.icon} {lang === "ur" ? c.ur : c.en}</button>))}
+              <button type="button" key={c.id} aria-pressed={form.category === c.id} onClick={() => setForm({ ...form, category: c.id })}
+                className={"min-h-[48px] rounded-xl border px-3 py-2.5 text-left text-sm font-semibold transition " +
+                  (form.category === c.id ? "border-pulse-600 bg-pulse-100 text-pulse-800 ring-1 ring-pulse-500" : "border-slate-300 bg-white hover:border-pulse-300 hover:bg-pulse-50")}>
+                <span aria-hidden>{c.icon}</span> {lang === "ur" ? c.ur : c.en}{form.category === c.id ? " ✓" : ""}</button>))}
           </div>
         </div>
         <div className="grid gap-4 sm:grid-cols-2">
-          <div><label className="label">{t.area}</label>
-            <select className="input" value={form.areaId}
+          <div><label className="label" htmlFor="report-area">{t.area} <span aria-hidden className="text-red-600">*</span></label>
+            <select id="report-area" className="input" value={form.areaId}
               onChange={(e) => { const a = areas.find((x) => x.id === e.target.value);
                 setForm({ ...form, areaId: e.target.value });
                 if (a && !pin) setPin({ lat: a.lat, lng: a.lng }); }}>
               {areas.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
             </select></div>
-          <div><label className="label">{t.name}</label>
-            <input className="input" value={form.reporterName}
+          <div><label className="label" htmlFor="report-name">{t.name}</label>
+            <input id="report-name" className="input" autoComplete="name" value={form.reporterName}
               onChange={(e) => setForm({ ...form, reporterName: e.target.value })} /></div>
         </div>
         <div>
-          <label className="label">{t.pin}</label>
+          <span className="label">{t.pin} <span aria-hidden className="text-red-600">*</span></span>
           <MapView pins={[]} height={300} pick={pin}
             center={area ? { lat: area.lat, lng: area.lng } : SAHIWAL}
             onPick={(lat, lng) => setPin({ lat, lng })} />
           <div className="mt-2 flex flex-wrap items-center gap-3">
-            <button type="button" onClick={useGps} className="btn-ghost">{t.gps}</button>
-            {pin && <span className="font-mono text-xs text-slate-500">{pin.lat.toFixed(5)}, {pin.lng.toFixed(5)}</span>}
+            <button type="button" onClick={useGps} disabled={gpsBusy} aria-busy={gpsBusy} className="btn-ghost">
+              {gpsBusy && <span className="spinner" aria-hidden />}{gpsBusy ? "…" : t.gps}</button>
+            {pin
+              ? <span className="text-sm font-semibold text-pulse-700">✓ {lang === "ur" ? "پن لگ گیا" : "Pin set"} <span dir="ltr" className="font-mono text-xs font-normal text-slate-500">{pin.lat.toFixed(5)}, {pin.lng.toFixed(5)}</span></span>
+              : <span className="text-sm font-semibold text-amber-700">{lang === "ur" ? "ابھی پن نہیں لگا" : "No pin yet — tap the map or use GPS"}</span>}
           </div>
         </div>
-        <div><label className="label">{t.issueTitle}</label>
-          <input className="input" placeholder={t.titlePh} value={form.title} required
+        <div><label className="label" htmlFor="report-title">{t.issueTitle} <span aria-hidden className="text-red-600">*</span></label>
+          <input id="report-title" className="input" placeholder={t.titlePh} value={form.title} required aria-required="true" maxLength={120}
             onChange={(e) => setForm({ ...form, title: e.target.value })} /></div>
-        <div><label className="label">{t.desc}</label>
-          <textarea className="input" rows={3} placeholder={t.descPh} value={form.description}
+        <div><label className="label" htmlFor="report-desc">{t.desc}</label>
+          <textarea id="report-desc" className="input" rows={3} placeholder={t.descPh} value={form.description} maxLength={1000}
             onChange={(e) => setForm({ ...form, description: e.target.value })} /></div>
-        {error && <p className="rounded-xl bg-red-50 p-3 text-sm font-semibold text-red-700">{error}</p>}
-        <button className="btn w-full text-lg" disabled={busy}>{busy ? t.analysing : t.submit}</button>
+        {error && <p className="error-box" role="alert">{error}</p>}
+        <button className="btn w-full text-lg" disabled={busy} aria-busy={busy}>{busy && <span className="spinner" aria-hidden />}{busy ? t.analysing : t.submit}</button>
+        <p className="helper text-center"><span aria-hidden className="text-red-600">*</span> {lang === "ur" ? "ضروری خانے" : "Required fields"}</p>
       </form>
     </div>
   );

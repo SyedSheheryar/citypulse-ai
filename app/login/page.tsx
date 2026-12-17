@@ -21,20 +21,24 @@ export default function Login() {
   }
   return (
     <div className="mx-auto max-w-md space-y-4">
-      <h1 className="text-2xl font-extrabold">Log in</h1>
-      <form onSubmit={submit} className="card space-y-3">
-        <div><label className="label">Email</label>
-          <input className="input" type="email" value={email} onChange={(e) => setEmail(e.target.value)} required /></div>
-        <div><label className="label">Password</label>
-          <input className="input" type="password" value={password} onChange={(e) => setPassword(e.target.value)} required /></div>
-        {error && <p className="rounded-xl bg-red-50 p-3 text-sm font-semibold text-red-700">{error}</p>}
-        <button className="btn w-full" disabled={busy}>{busy ? "Logging in…" : "Log in"}</button>
+      <div>
+        <h1 className="page-title">Log in</h1>
+        <p className="page-sub">Citizens can report and track without an account. Authority and field-team members log in here to verify, assign and resolve repairs.</p>
+      </div>
+      <form onSubmit={submit} className="card space-y-4">
+        <div><label className="label" htmlFor="login-email">Email</label>
+          <input id="login-email" className="input" type="email" autoComplete="email" placeholder="you@citypulse.demo" value={email} onChange={(e) => setEmail(e.target.value)} required /></div>
+        <div><label className="label" htmlFor="login-password">Password</label>
+          <input id="login-password" className="input" type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} required /></div>
+        {error && <p className="error-box" role="alert">{error}</p>}
+        <button className="btn w-full" disabled={busy} aria-busy={busy}>
+          {busy && <span className="spinner" aria-hidden />}{busy ? "Logging in…" : "Log in"}</button>
       </form>
       <div className="card space-y-2">
         <h2 className="font-bold">Demo accounts</h2>
         <p className="text-sm text-slate-500">For evaluation only. Password for all: <span className="font-mono font-bold">demo1234</span></p>
         {DEMO.map(([label, em]) => (
-          <button key={em} onClick={() => submit(undefined, em)} disabled={busy}
+          <button key={em} onClick={() => submit(undefined, em)} disabled={busy} aria-label={`Log in as demo ${label}, ${em}`}
             className="btn-ghost w-full justify-between"><span>{label}</span><span className="font-mono text-xs">{em}</span></button>))}
       </div>
     </div>

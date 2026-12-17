@@ -35,31 +35,47 @@ export default function IssueDetail({ params }: { params: { id: string } }) {
     try { const d = await api(`/api/issues/${params.id}/me-too`, { method: "POST" }); setIssue(d.issue); }
     catch (err: any) { setError(err.message); } finally { setBusy(false); }
   }
-  if (error && !issue) return <p className="rounded-xl bg-red-50 p-4 font-semibold text-red-700">{error}</p>;
+  if (error && !issue) return (
+    <div className="empty-state mx-auto max-w-lg" role="alert">
+      <p className="font-semibold text-red-700">{error}</p>
+      <p className="mt-1 text-sm">The issue may have been removed, or the link is incorrect.</p>
+      <Link href="/" className="btn-ghost mt-3">← Back to city overview</Link>
+    </div>);
   if (!issue) return <div className="space-y-4"><div className="h-8 w-96 max-w-full animate-pulse rounded-xl bg-pulse-100" /><CardSkeletons count={2} /></div>;
   const c = categoryById(issue.aiCategory || issue.category);
   const own = me && issue.reporterId === me.id;
   return (
     <div className="space-y-5">
-      <Link href="/dashboard" className="text-sm font-semibold text-pulse-700 hover:underline">← Back to queue</Link>
+      <nav aria-label="Breadcrumb" className="flex flex-wrap items-center gap-2 text-sm font-semibold">
+        <Link href="/" className="text-pulse-700 hover:underline">City overview</Link>
+        <span aria-hidden className="text-slate-400">›</span>
+        <Link href="/dashboard" className="text-pulse-700 hover:underline">Authority queue</Link>
+        <span aria-hidden className="text-slate-400">›</span>
+        <span aria-current="page" className="font-mono text-slate-500">{issue.trackingCode}</span>
+      </nav>
       <div className="flex flex-wrap items-center gap-2">
-        <h1 className="text-2xl font-extrabold">{c.icon} {issue.title}</h1>
+        <h1 className="page-title"><span aria-hidden>{c.icon}</span> {issue.title}</h1>
         <StatusBadge status={issue.status} />
         <BandBadge band={issue.priorityBand} score={issue.priorityScore} />
-        {issue.isSample && <span className="rounded bg-slate-200 px-2 py-0.5 text-xs font-bold">SAMPLE / SIMULATED</span>}
+        {issue.isSample && <span className="badge bg-slate-200 text-slate-600" title="Seeded sample/simulated data">SAMPLE / SIMULATED</span>}
         <SlaBadge issue={issue} /><VerdictBadge issue={issue} />
       </div>
-      <p className="text-sm text-slate-500">
-        Tracking code <span className="font-mono font-bold">{issue.trackingCode}</span> · {c.en} · {issue.areaName} ·
-        {" "}{issue.reportCount} citizen report(s) · reported {new Date(issue.createdAt).toLocaleString()}
-        {issue.departmentName ? ` · ${issue.departmentName}` : ""}
-        {issue.assignedToName ? ` · ${issue.assignedToName}` : ""}
-      </p>
+      <dl className="card grid grid-cols-2 gap-x-4 gap-y-3 text-sm sm:grid-cols-3 lg:grid-cols-6">
+        {[["Tracking code", issue.trackingCode], ["Category", c.en], ["Area", issue.areaName],
+          ["Citizen reports", String(issue.reportCount)],
+          ["Reported", new Date(issue.createdAt).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })],
+          ["Department / team", [issue.departmentName, issue.assignedToName].filter(Boolean).join(" · ") || "Not assigned yet"]]
+          .map(([k, v]) => (
+            <div key={k} className="min-w-0">
+              <dt className="text-[11px] font-bold uppercase tracking-wider text-slate-400">{k}</dt>
+              <dd className={"mt-0.5 truncate font-semibold text-slate-700 " + (k === "Tracking code" ? "font-mono" : "")} title={v}>{v}</dd>
+            </div>))}
+      </dl>
       <div className="grid gap-5 lg:grid-cols-2">
         <div className="space-y-5">
           {issue.photoData || issue.resolutionPhotoData
             ? <BeforeAfter before={issue.photoData} after={issue.resolutionPhotoData} />
-            : <div className="card text-slate-500">No evidence photo attached.</div>}
+            : <div className="empty-state"><p aria-hidden className="text-3xl">📷</p><p className="mt-2 font-semibold text-slate-700">No evidence photo attached</p><p className="mt-1 text-sm">This report was submitted without a photo, so AI analysis is limited.</p></div>}
           {(issue.resolutionVerification || issue.resolutionConfirmation) && (
             <section className="card space-y-2 border-l-4 border-l-pulse-500">
               <h2 className="font-extrabold">🔍 AI resolution verification</h2>
@@ -108,60 +124,73 @@ export default function IssueDetail({ params }: { params: { id: string } }) {
           </section>
           <section className="card"><ScoreBreakdown issue={issue} /></section>
           <section className="card space-y-3">
-            <h2 className="font-extrabold">Actions</h2>
-            {error && <p className="rounded-xl bg-red-50 p-3 text-sm font-semibold text-red-700">{error}</p>}
+            <h2 className="font-extrabold">Actions{me ? <span className="ml-2 text-xs font-semibold capitalize text-slate-500">as {me.role}</span> : null}</h2>
+            {error && <p className="error-box" role="alert">{error}</p>}
             {!me && <p className="text-sm text-slate-600"><Link href="/login" className="font-bold text-pulse-700 hover:underline">Log in</Link> as authority or field team to act on this issue, or as a citizen to add your report.</p>}
             {own && <p className="text-sm font-semibold text-amber-700">This is your own report — you cannot verify, assign or resolve it.</p>}
             {me?.role === "citizen" && !["resolved","rejected"].includes(issue.status) && (
-              <button className="btn" disabled={busy} onClick={meToo}>🙋 Me too — I saw this fault too</button>)}
+              <button className="btn" disabled={busy} aria-busy={busy} onClick={meToo}>{busy && <span className="spinner" aria-hidden />}🙋 Me too — I saw this fault too</button>)}
             {me?.role === "authority" && !own && (
               <div className="space-y-3">
-                <input className="input" placeholder="Optional note for the timeline" value={note}
-                  onChange={(e) => setNote(e.target.value)} />
+                <div>
+                  <label className="label" htmlFor="authority-note">Timeline note (optional)</label>
+                  <input id="authority-note" className="input" placeholder="Shown to the citizen on the tracking timeline" value={note}
+                    onChange={(e) => setNote(e.target.value)} />
+                </div>
                 <div className="flex flex-wrap gap-2">
                   {issue.status === "reported" && <>
-                    <button className="btn" disabled={busy} onClick={() => act("verify")}>✔ Verify</button>
-                    <button className="btn-ghost" disabled={busy} onClick={() => act("reject")}>Reject</button></>}
-                  {issue.status === "verified" && <button className="btn-ghost" disabled={busy} onClick={() => act("reject")}>Reject</button>}
+                    <button className="btn" disabled={busy} aria-busy={busy} onClick={() => act("verify")}>{busy && <span className="spinner" aria-hidden />}✔ Verify</button>
+                    <button className="btn-danger" disabled={busy} onClick={() => { if (window.confirm("Reject this report? The citizen will see it as rejected on the timeline.")) act("reject"); }}>Reject</button></>}
+                  {issue.status === "verified" && <button className="btn-danger" disabled={busy} onClick={() => { if (window.confirm("Reject this verified report? The citizen will see it as rejected on the timeline.")) act("reject"); }}>Reject</button>}
                   {issue.status === "resolved" && <>
                     {!issue.resolutionConfirmation?.confirmed &&
-                      <button className="btn" disabled={busy} onClick={() => act("confirm_resolution")}>✔ Confirm resolution manually</button>}
-                    <button className="btn-ghost" disabled={busy} onClick={() => act("reopen")}>↩ Reopen for further work</button></>}
+                      <button className="btn" disabled={busy} aria-busy={busy} onClick={() => act("confirm_resolution")}>{busy && <span className="spinner" aria-hidden />}✔ Confirm resolution manually</button>}
+                    <button className="btn-danger" disabled={busy} onClick={() => { if (window.confirm("Reopen this issue for further work? It will return to In progress and the citizen timeline will show the reopen.")) act("reopen"); }}>↩ Reopen for further work</button></>}
                 </div>
                 {issue.status === "verified" && (
                   <div className="grid gap-2 sm:grid-cols-2">
-                    <select className="input" value={assign.departmentId}
+                    <div><label className="label" htmlFor="assign-dept">Department</label>
+                    <select id="assign-dept" className="input" value={assign.departmentId}
                       onChange={(e) => setAssign({ ...assign, departmentId: e.target.value })}>
                       {departments.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
-                    </select>
-                    <select className="input" value={assign.assignedToId}
+                    </select></div>
+                    <div><label className="label" htmlFor="assign-field">Field-team member</label>
+                    <select id="assign-field" className="input" value={assign.assignedToId}
                       onChange={(e) => setAssign({ ...assign, assignedToId: e.target.value })}>
                       <option value="">Any field-team member</option>
                       {fieldUsers.map((u) => <option key={u.id} value={u.id}>{u.name}</option>)}
-                    </select>
-                    <button className="btn sm:col-span-2" disabled={busy}
-                      onClick={() => act("assign", assign)}>Assign to department / field team</button>
+                    </select></div>
+                    <button className="btn sm:col-span-2" disabled={busy} aria-busy={busy}
+                      onClick={() => act("assign", assign)}>{busy && <span className="spinner" aria-hidden />}Assign to department / field team</button>
                   </div>)}
               </div>)}
             {me?.role === "field" && !own && (
               <div className="space-y-3">
-                <input className="input" placeholder="Optional note for the timeline" value={note}
-                  onChange={(e) => setNote(e.target.value)} />
+                <div>
+                  <label className="label" htmlFor="field-note">Timeline note (optional)</label>
+                  <input id="field-note" className="input" placeholder="Shown to the citizen on the tracking timeline" value={note}
+                    onChange={(e) => setNote(e.target.value)} />
+                </div>
                 {issue.status === "assigned" &&
-                  <button className="btn" disabled={busy} onClick={() => act("start")}>▶ Start work (in progress)</button>}
+                  <button className="btn" disabled={busy} aria-busy={busy} onClick={() => act("start")}>{busy && <span className="spinner" aria-hidden />}▶ Start work (in progress)</button>}
                 {(issue.status === "in_progress" || issue.status === "assigned") && (
                   <div className="space-y-2">
-                    <label className="label">Resolution photo</label>
-                    <input type="file" accept="image/jpeg,image/png,image/webp" capture="environment" className="input"
+                    <label className="label" htmlFor="resolution-photo">Resolution photo</label>
+                    <input id="resolution-photo" type="file" accept="image/jpeg,image/png,image/webp" capture="environment" className="input file:mr-3 file:rounded-lg file:border-0 file:bg-pulse-100 file:px-3 file:py-1.5 file:font-semibold file:text-pulse-800"
                       onChange={async (e) => { const f = e.target.files?.[0];
                         if (f) try { setResolutionPhoto(await compressPhoto(f)); } catch (err: any) { setError(err.message); } }} />
-                    {resolutionPhoto && <img src={resolutionPhoto} alt="Resolution preview" className="max-h-44 rounded-xl border" />}
+                    {resolutionPhoto && (
+                      <div className="relative">
+                        <img src={resolutionPhoto} alt="Resolution preview" className="max-h-44 w-full rounded-xl border border-pulse-100 object-cover" />
+                        <button type="button" onClick={() => setResolutionPhoto("")}
+                          className="absolute right-2 top-2 rounded-full bg-black/65 px-3 py-1.5 text-xs font-bold text-white transition hover:bg-black/80">✕ Remove</button>
+                      </div>)}
                     <p className="text-xs text-slate-500">On resolve, AI compares this photo with the original evidence
                       photo and records a verdict (resolved / partially / not resolved / unclear) with confidence.
                       If AI is unavailable, it is labelled for manual authority confirmation — resolution is never blocked.</p>
-                    <button className="btn w-full" disabled={busy}
+                    <button className="btn w-full" disabled={busy} aria-busy={busy}
                       onClick={() => act("resolve", { resolutionPhotoData: resolutionPhoto || undefined })}>
-                      ✅ Mark resolved + AI verify</button>
+                      {busy && <span className="spinner" aria-hidden />}{busy ? "Resolving + AI verifying…" : "✅ Mark resolved + AI verify"}</button>
                   </div>)}
               </div>)}
           </section>

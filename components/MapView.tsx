@@ -7,6 +7,8 @@ export interface MapPin { id: string; lat: number; lng: number; title: string;
   category: string; band?: string; href?: string; sub?: string; weight?: number }
 
 declare global { interface Window { L?: any } }
+const esc = (s: string) => s.replace(/[&<>"']/g, (ch) =>
+  ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch] as string));
 let leafletPromise: Promise<any> | null = null;
 function loadLeaflet(): Promise<any> {
   if (window.L) return Promise.resolve(window.L);
@@ -67,7 +69,7 @@ export default function MapView({ pins, height = 380, pick, onPick, center, heat
         const marker = L2.circleMarker([p.lat, p.lng], {
           radius: 10, color: "#fff", weight: 2,
           fillColor: p.band ? bandColor(p.band) : c.color, fillOpacity: 0.9 });
-        marker.bindPopup(`<b>${c.icon} ${p.title}</b><br/>${p.sub || ""}` +
+        marker.bindPopup(`<b>${c.icon} ${esc(p.title)}</b><br/>${esc(p.sub || "")}` +
           (p.href ? `<br/><a href="${p.href}">Open issue →</a>` : ""));
         marker.addTo(layerRef.current);
       }
@@ -83,12 +85,17 @@ export default function MapView({ pins, height = 380, pick, onPick, center, heat
 
   return (
     <div className="relative">
-      <div ref={ref} style={{ height }} className="w-full overflow-hidden rounded-2xl border border-pulse-100 bg-pulse-100" />
+      <div ref={ref} style={{ height }} role="img" aria-label={onPick ? "Map of Sahiwal — tap to drop the report pin" : `Map of Sahiwal with ${pins.length} issue pin${pins.length === 1 ? "" : "s"}`} className="w-full overflow-hidden rounded-2xl border border-pulse-100 bg-pulse-100 shadow-[0_1px_3px_rgba(11,46,43,0.06)]" />
       {heatToggle && (
         <button type="button" onClick={() => setHeat((h) => !h)} aria-pressed={heat}
-          className={"absolute right-3 top-3 z-[500] rounded-full px-3 py-1.5 text-xs font-bold shadow " +
+          aria-label={heat ? "Turn heatmap off" : "Turn heatmap on — shows where faults concentrate"}
+          className={"absolute right-3 top-3 z-[500] min-h-[36px] rounded-full px-3 py-1.5 text-xs font-bold shadow transition " +
             (heat ? "bg-red-600 text-white" : "bg-white text-pulse-800 hover:bg-pulse-50")}>
           🔥 Heatmap {heat ? "on" : "off"}
         </button>)}
+      {heatToggle && heat && (
+        <p className="absolute bottom-3 left-3 z-[500] rounded-full bg-white/95 px-3 py-1.5 text-[11px] font-semibold text-slate-600 shadow">
+          Glow = priority concentration (red highest)
+        </p>)}
     </div>);
 }
