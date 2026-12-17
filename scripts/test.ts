@@ -6,7 +6,10 @@ import { spawn, ChildProcess } from "child_process";
 import { existsSync } from "fs";
 import path from "path";
 import { computePriority } from "../lib/priority";
-import { validateAiResult, parseAiJson, validateVerification, parseVerificationJson, validateBriefing, parseBriefingJson } from "../lib/ai";
+import { validateAiResult, parseAiJson, validateVerification, parseVerificationJson, validateBriefing, parseBriefingJson, validateDelayExplanation, parseDelayJson } from "../lib/ai";
+import { rankMonsoon, monsoonBoost, drainageAreas, monsoonReadiness } from "../lib/monsoon";
+import { simulateDelay, offlineDelayExplanation } from "../lib/delay";
+import { rateLimit, resetRateLimits } from "../lib/ratelimit";
 import { slaInfo } from "../lib/sla";
 import { computeBriefingStats, offlineBriefing } from "../lib/briefing";
 import { computeHotspots } from "../lib/predict";
@@ -113,6 +116,87 @@ async function main() {
     validateBriefing({ english: "x".repeat(60), urdu: "y".repeat(60) }) !== null);
   check("briefing: short/missing Urdu rejected",
     parseBriefingJson(JSON.stringify({ english: "x".repeat(60) })) === null);
+
+
+  // --- Monsoon mode (deterministic, reversible) ---
+  const mIssues = [
+    { id: "a", category: "pothole", aiCategory: null, status: "reported", areaName: "Ghalla Mandi",
+      severity: 4, safetyRisk: 4, priorityScore: 70, priorityBand: "High" },
+    { id: "b", category: "drainage", aiCategory: null, status: "verified", areaName: "Ghalla Mandi",
+      severity: 3, safetyRisk: 3, priorityScore: 60, priorityBand: "High" },
+    { id: "c", category: "parking", aiCategory: null, status: "reported", areaName: "Farid Town",
+      severity: 2, safetyRisk: 2, priorityScore: 72, priorityBand: "High" },
+    { id: "d", category: "drainage", aiCategory: null, status: "resolved", areaName: "Farid Town",
+      severity: 5, safetyRisk: 5, priorityScore: 90, priorityBand: "Critical" },
+  ];
+  const mRanked = rankMonsoon(mIssues as any);
+  check("monsoon: drainage boosted above higher original score",
+    mRanked.findIndex((r) => r.issue.id === "b") < mRanked.findIndex((r) => r.issue.id === "c"),
+    mRanked.map((r) => r.issue.id).join(","));
+  const mB = mRanked.find((r) => r.issue.id === "b")!;
+  check("monsoon: original score preserved beside monsoon score",
+    mB.originalScore === 60 && mB.monsoonScore === 78 && mB.monsoonPoints === 18 &&
+    mB.reasons.join(" ").includes("flood risk"), JSON.stringify(mB));
+  const mA = mRanked.find((r) => r.issue.id === "a")!;
+  check("monsoon: pothole near open drainage gets +10 plus severity/safety",
+    mA.monsoonPoints === 17 && mA.reasons.join(" ").includes("open drainage fault"),
+    JSON.stringify(mA));
+  check("monsoon: resolved issue never boosted",
+    mRanked.find((r) => r.issue.id === "d")!.monsoonPoints === 0);
+  check("monsoon: boost capped at +25 and score capped at 100",
+    monsoonBoost({ category: "drainage", status: "reported", areaName: "X", severity: 5,
+      safetyRisk: 5, priorityScore: 95, priorityBand: "Critical" } as any,
+      drainageAreas(mIssues as any)).monsoonScore === 100);
+  check("monsoon: input order untouched (toggle off restores exact order)",
+    mIssues.map((i) => i.id).join(",") === "a,b,c,d");
+  const readiness = monsoonReadiness(mIssues as any, hot);
+  check("monsoon: readiness counts + checklist from exact data",
+    readiness.openDrainage === 1 && readiness.potholesNearDrainage === 1 &&
+    readiness.drainageHotspots[0]?.areaName === "Ghalla Mandi" &&
+    readiness.checklist.join(" ").includes("Desilt") &&
+    readiness.basis.includes("not a weather"), JSON.stringify(readiness).slice(0, 300));
+
+  // --- Delay explainer (deterministic simulation) ---
+  const simNow = new Date("2026-12-17T00:00:00Z");
+  const sim = simulateDelay({ title: "Blocked drain", trackingCode: "CP-TEST1", status: "verified",
+    category: "drainage", severity: 4, safetyRisk: 4, areaImportance: 0.8,
+    areaName: "Ghalla Mandi", reportCount: 3, priorityScore: 70, priorityBand: "High",
+    estimatedCostMin: 20000, estimatedCostMax: 150000,
+    createdAt: new Date(simNow.getTime() - 4 * 864e5) }, simNow);
+  check("delay: horizons 7/14/30 with rising score and reports",
+    sim.horizons.map((h) => h.delayDays).join(",") === "7,14,30" &&
+    sim.horizons[2].projectedScore >= sim.horizons[0].projectedScore &&
+    sim.horizons[2].projectedReports === 5, JSON.stringify(sim.horizons));
+  check("delay: SLA breach date + overdue days computed",
+    sim.horizons[0].slaBreachDate === "2026-12-18" && sim.horizons[2].overdueDays === 29,
+    JSON.stringify(sim.horizons[0]));
+  check("delay: cost escalation 25%/30d for drainage, rounded",
+    sim.horizons[2].costIncreasePct === 25 && sim.horizons[2].costMin === 25000 &&
+    sim.horizons[2].costMax === 187500, JSON.stringify(sim.horizons[2]));
+  check("delay: assumptions stated, not certainty",
+    sim.assumptions.join(" ").includes("not a certainty") &&
+    sim.assumptions.join(" ").includes("Report growth"));
+  const offDelay = offlineDelayExplanation(sim);
+  check("delay: offline EN+UR labelled with computed numbers",
+    offDelay.english.includes("CP-TEST1") && offDelay.english.includes("Offline") &&
+    offDelay.urdu.includes("CP-TEST1") && offDelay.urdu.includes("آف لائن"));
+  check("delay: valid AI JSON accepted, short Urdu rejected",
+    validateDelayExplanation({ english: "x".repeat(60), urdu: "y".repeat(60) }) !== null &&
+    parseDelayJson(JSON.stringify({ english: "x".repeat(60) })) === null);
+
+  // --- Rate limiting (generous, fixed window) ---
+  resetRateLimits();
+  const rl1 = rateLimit("test:1.2.3.4", 3, 60_000, 1_000);
+  const rl2 = rateLimit("test:1.2.3.4", 3, 60_000, 2_000);
+  const rl3 = rateLimit("test:1.2.3.4", 3, 60_000, 3_000);
+  const rl4 = rateLimit("test:1.2.3.4", 3, 60_000, 4_000);
+  const rl5 = rateLimit("test:1.2.3.4", 3, 60_000, 62_000);
+  check("ratelimit: allows up to limit, blocks beyond, resets after window",
+    rl1.allowed && rl2.allowed && rl3.allowed && !rl4.allowed &&
+    rl4.retryAfterSeconds > 0 && rl5.allowed);
+  check("ratelimit: separate keys independent",
+    rateLimit("test:5.6.7.8", 3, 60_000, 4_000).allowed);
+  resetRateLimits();
 
   console.log("Preparing test database (prisma/test.db)…");
   await run(["node_modules/prisma/build/index.js", "db", "push", "--skip-generate", "--accept-data-loss"]);
@@ -265,6 +349,38 @@ async function main() {
       !!summary.data.briefing.generatedAt && !!summary.data.briefing.basis &&
       summary.data.briefing.stats.open >= 1,
       JSON.stringify(summary.data.briefing).slice(0, 200));
+
+    check("insights: monsoon readiness panel data present",
+      !!insights.data.monsoon && typeof insights.data.monsoon.openDrainage === "number" &&
+      Array.isArray(insights.data.monsoon.checklist) &&
+      insights.data.monsoon.basis.includes("not a weather"),
+      JSON.stringify(insights.data.monsoon).slice(0, 200));
+    check("delay: citizen forbidden (403)",
+      (await req(citizen, "POST", `/api/issues/${reported.id}/delay`)).status === 403);
+    check("delay: anonymous forbidden (403)",
+      (await req(null, "POST", `/api/issues/${reported.id}/delay`)).status === 403);
+    const delayRes = await req(authority, "POST", `/api/issues/${reported.id}/delay`);
+    check("delay: authority simulation + labelled offline EN/UR (no key)",
+      delayRes.status === 200 && delayRes.data.source === "offline-fallback" &&
+      delayRes.data.simulation.horizons.length === 3 &&
+      delayRes.data.explanation.english.includes("Offline") &&
+      delayRes.data.explanation.urdu.includes("آف لائن") &&
+      delayRes.data.simulation.assumptions.join(" ").includes("not a certainty"),
+      JSON.stringify(delayRes.data).slice(0, 300));
+    check("delay: closed issue 409",
+      (await req(authority, "POST", `/api/issues/${id}/delay`)).status === 409);
+    const transPublic = await req(null, "GET", "/api/ai-transparency");
+    check("transparency: public gets model chain, no stats",
+      transPublic.status === 200 && transPublic.data.stats === null &&
+      transPublic.data.modelChain[0] === "gemini-3.5-flash-lite");
+    const transAuth = await req(authority, "GET", "/api/ai-transparency");
+    check("transparency: authority gets AiLog aggregates incl. delay calls",
+      transAuth.status === 200 && transAuth.data.stats.totalCalls >= 1 &&
+      typeof transAuth.data.stats.fallbackRatePct === "number" &&
+      !!transAuth.data.stats.byKind.delay_explainer,
+      JSON.stringify(transAuth.data.stats).slice(0, 300));
+    check("transparency: citizen gets no stats",
+      (await req(citizen, "GET", "/api/ai-transparency")).data.stats === null);
   } finally {
     server.kill("SIGTERM");
   }

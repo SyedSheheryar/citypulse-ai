@@ -190,6 +190,31 @@ are logged in `AiLog` (`summary`, `briefing`). Authority-only (server RBAC).
 - **Preventive recommendations:** derived from the hotspot/recurrence patterns
   (e.g. recurring drainage faults in one area → inspect the line, not just the leak).
 
+### Trust & Decision Layer (17 Dec 2026, deterministic cores)
+
+- **Monsoon / flood-risk mode** (`lib/monsoon.ts`, dashboard toggle): pure-function
+  re-ranking of the open queue with transparent added points (drainage +18, garbage +8,
+  pothole near an open drainage fault +10, other pothole +5, streetlight +3,
+  parking/other +2, severity ≥4 +4, safety ≥4 +3; cap +25, score cap 100). Original
+  score/band preserved and displayed beside the monsoon score with per-issue reasons;
+  resolved/rejected never boosted; no DB writes; toggling off restores the exact
+  original order. `/api/insights` also returns a **monsoon readiness** object (ranked
+  drainage hotspots + rule-based pre-monsoon checklist from exact counts).
+- **"What if we delay?"** (`lib/delay.ts` + `POST /api/issues/[id]/delay`, authority
+  RBAC): deterministic 7/14/30-day simulation reusing the priority formula — projected
+  score/band, SLA breach date, report-growth and PKR cost-escalation assumptions all
+  stated in the payload/UI. Gemini only rephrases the computed JSON into EN/UR
+  (strict `{english, urdu}` validation, `AiLog` kind `delay_explainer`); labelled
+  offline explanation otherwise. Closed issues return 409.
+- **AI transparency** (`/transparency` + `GET /api/ai-transparency`): public
+  prompt-engineering panel (four call types, schemas, guardrails, fallbacks, model
+  chain); live `AiLog` aggregates (counts by kind, fallback rate, avg latency) only
+  for the authority role — no prompts, keys or citizen data exposed.
+- **Rate limiting** (`lib/ratelimit.ts`): generous in-memory fixed-window per-IP
+  limits on login (30/10 min), report submission (60/hour) and tracking lookup
+  (240/min), returning 429 + `Retry-After`. Per-instance on serverless — first line
+  of defence, documented as such.
+
 ## Workflow and roles
 
 ```
@@ -202,7 +227,7 @@ reported ──► verified ──► assigned ──► in progress ──► r
 |---|---|
 | Public visitor | View home overview, track an issue by code, view insights |
 | Citizen | Report faults, track own reports, view timelines |
-| Authority | Dashboard queue + filters + analytics, verify/reject, assign, daily briefing, confirm/reopen resolutions |
+| Authority | Dashboard queue + filters + analytics, monsoon mode, verify/reject, assign, daily briefing, delay explainer, confirm/reopen resolutions, AI-call stats |
 | Field team | View assigned tasks, update status, upload resolution photo |
 
 Every transition writes a `StatusEvent` (actor, from/to, note, timestamp), so the
@@ -231,6 +256,9 @@ citizen timeline and the authority audit trail are the same data.
 - **Honest data labelling:** seeded issues are marked sample/simulated with
   placeholder SVG graphics; cost figures and forecasts are labelled estimates with
   assumptions shown.
+- **Rate limiting:** login/report/track endpoints carry generous per-IP limits
+  (`lib/ratelimit.ts`) against credential stuffing, report spam and tracking-code
+  enumeration, sized so normal judge/demo use is never blocked.
 - **Uploads:** photos are validated and compressed server-side before storage;
   resolution photos close the loop so "resolved" is evidenced, not just asserted.
 

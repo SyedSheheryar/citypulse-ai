@@ -24,13 +24,19 @@ export function AiStatusLabel({ issue }: { issue: any }) {
     return <span className="text-xs font-semibold text-slate-500">Sample seeded analysis (simulated data)</span>;
   return <span className="text-xs font-semibold text-amber-700">AI analysis unavailable — manual categorisation</span>;
 }
-export function IssueCard({ issue }: { issue: any }) {
+export function IssueCard({ issue, monsoon }: { issue: any; monsoon?: any }) {
   const c = categoryById(issue.aiCategory || issue.category);
   return (
     <Link href={`/issues/${issue.id}`} aria-label={`${issue.title} — ${issue.priorityBand} priority, ${STATUS_LABEL[issue.status] || issue.status}`} className="card card-hover block focus-visible:outline-amber2">
       <div className="flex items-start justify-between gap-2">
         <div className="line-clamp-2 font-bold leading-snug text-pulse-900" title={issue.title}><span aria-hidden>{c.icon}</span> {issue.title}</div>
-        <BandBadge band={issue.priorityBand} score={issue.priorityScore} />
+        <span className="flex shrink-0 flex-col items-end gap-1">
+          <BandBadge band={issue.priorityBand} score={issue.priorityScore} />
+          {monsoon && monsoon.monsoonPoints > 0 && (
+            <span className="badge bg-sky-700 text-white" title={monsoon.reasons.join("; ")}>
+              🌧️ Monsoon {monsoon.originalScore} → {monsoon.monsoonScore} (+{monsoon.monsoonPoints})
+            </span>)}
+        </span>
       </div>
       <div className="mt-1.5 flex flex-wrap items-center gap-2 text-xs text-slate-500">
         <StatusBadge status={issue.status} />
@@ -43,6 +49,8 @@ export function IssueCard({ issue }: { issue: any }) {
       <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
         <AiStatusLabel issue={issue} /><SlaBadge issue={issue} /><VerdictBadge issue={issue} />
       </div>
+      {monsoon && monsoon.reasons.length > 0 && (
+        <p className="mt-1.5 text-xs font-medium text-sky-800">🌧️ {monsoon.reasons.join(" · ")}</p>)}
     </Link>
   );
 }

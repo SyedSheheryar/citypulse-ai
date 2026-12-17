@@ -5,6 +5,7 @@ import { api, fetchMe, Me } from "@/lib/client";
 import MapView from "@/components/MapView";
 import { IssueCard, CardSkeletons } from "@/components/IssueBits";
 import { SLA_LEGEND } from "@/lib/sla";
+import { rankMonsoon, MONSOON_EXPLAINER } from "@/lib/monsoon";
 import { CATEGORIES, STATUSES, STATUS_LABEL, categoryById } from "@/lib/constants";
 
 export default function Dashboard() {
@@ -16,6 +17,7 @@ export default function Dashboard() {
   const [briefing, setBriefing] = useState<any>(null);
   const [briefBusy, setBriefBusy] = useState(false); const [briefError, setBriefError] = useState("");
   const [loading, setLoading] = useState(true);
+  const [monsoonMode, setMonsoonMode] = useState(false);
   async function generateBriefing() {
     setBriefBusy(true); setBriefError("");
     try { const d = await api("/api/insights/summary", { method: "POST" }); setBriefing(d.briefing); }
@@ -28,9 +30,19 @@ export default function Dashboard() {
     const q = new URLSearchParams(Object.entries(f).filter(([, v]) => v) as any);
     setLoading(true); api("/api/issues?" + q).then((d) => setIssues(d.issues)).catch(() => {}).finally(() => setLoading(false));
   }, [f]);
-  const pins = useMemo(() => issues.map((i) => ({ id: i.id, lat: i.lat, lng: i.lng,
-    title: i.title, category: i.aiCategory || i.category, band: i.priorityBand,
-    weight: i.priorityScore, href: `/issues/${i.id}`, sub: `${i.areaName} · ${STATUS_LABEL[i.status]} · ${i.priorityBand} ${i.priorityScore}` })), [issues]);
+  const monsoonRanked = useMemo(() => rankMonsoon(issues), [issues]);
+  const displayIssues = monsoonMode
+    ? monsoonRanked.map((r) => ({ issue: r.issue, monsoon: r }))
+    : issues.map((issue) => ({ issue, monsoon: undefined as any }));
+  const pins = useMemo(() => displayIssues.map(({ issue: i, monsoon }) => ({ id: i.id, lat: i.lat, lng: i.lng,
+    title: i.title, category: i.aiCategory || i.category,
+    band: monsoonMode && monsoon ? monsoon.monsoonBand : i.priorityBand,
+    weight: monsoonMode && monsoon ? monsoon.monsoonScore : i.priorityScore,
+    href: `/issues/${i.id}`,
+    sub: `${i.areaName} · ${STATUS_LABEL[i.status]} · ${i.priorityBand} ${i.priorityScore}` +
+      (monsoonMode && monsoon && monsoon.monsoonPoints > 0 ? ` · 🌧️ monsoon ${monsoon.monsoonScore} (+${monsoon.monsoonPoints})` : "") })),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [issues, monsoonMode]);
   if (me === undefined) return <div className="space-y-4"><div className="h-8 w-72 animate-pulse rounded-xl bg-pulse-100" /><CardSkeletons /></div>;
   if (!me || me.role !== "authority") return (
     <div className="card mx-auto max-w-lg space-y-3 text-center">
@@ -126,11 +138,27 @@ export default function Dashboard() {
         </div>
       </section>
       <MapView pins={pins} height={340} heatToggle />
+      <section className={"card space-y-2 " + (monsoonMode ? "border-l-4 border-l-sky-600 bg-sky-50/60" : "")}>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="font-extrabold">🌧️ Monsoon / flood-risk mode <span className="font-semibold text-slate-500">(Sahiwal)</span></h2>
+          <button type="button" aria-pressed={monsoonMode} onClick={() => setMonsoonMode(!monsoonMode)}
+            className={monsoonMode ? "btn" : "btn-ghost"}>
+            {monsoonMode ? "🌧️ Monsoon mode ON — tap to restore normal order" : "Turn on monsoon mode"}
+          </button>
+        </div>
+        <p className="text-sm text-slate-600">{monsoonMode
+          ? "Queue re-ranked for monsoon rain: drainage and water-adjacent faults rise with transparent added points shown on each card. Original scores are unchanged and shown beside the monsoon score."
+          : "During monsoon rain, blocked drains and water-filled potholes become emergencies. Turn this on to re-rank the open queue with transparent flood-risk points — original priority scores stay visible and unchanged."}</p>
+        <p className="text-xs text-slate-500">{MONSOON_EXPLAINER}</p>
+      </section>
       <section className="space-y-3">
-        <h2 className="section-title">Priority queue <span className="text-pulse-600">({issues.length})</span></h2>
-        <p className="text-sm text-slate-500">Sorted by explainable priority score, highest first. Open an issue to verify, assign, or inspect the AI analysis and score breakdown. {SLA_LEGEND}</p>
+        <h2 className="section-title">{monsoonMode ? "🌧️ Monsoon priority queue" : "Priority queue"} <span className="text-pulse-600">({issues.length})</span></h2>
+        <p className="text-sm text-slate-500">{monsoonMode
+          ? "Sorted by monsoon score (original priority + flood-risk points), highest first. Each card shows the original score, the added points and the reason."
+          : "Sorted by explainable priority score, highest first."} Open an issue to verify, assign, or inspect the AI analysis and score breakdown. {SLA_LEGEND}</p>
         <div className="grid gap-3 sm:grid-cols-2">
-          {issues.map((i) => <IssueCard key={i.id} issue={i} />)}
+          {displayIssues.map(({ issue, monsoon }) =>
+            <IssueCard key={issue.id} issue={issue} monsoon={monsoonMode ? monsoon : undefined} />)}
         </div>
         {loading ? <CardSkeletons /> : !issues.length && (
           <div className="empty-state">

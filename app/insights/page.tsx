@@ -79,6 +79,40 @@ export default function Insights() {
           : <p className="text-xs text-slate-500">Log in as the city authority to generate a Gemini AI summary. Without a Gemini key, the labelled offline summary above is used — never fabricated AI text.</p>}
         {error && <div className="error-box" role="alert">{error} <button type="button" onClick={generate} className="ml-2 font-bold underline">Retry</button></div>}
       </section>
+      {data.monsoon && (
+      <section className="card space-y-3 border-l-4 border-l-sky-600">
+        <div>
+          <h2 className="font-extrabold">🌧️ Monsoon readiness — Sahiwal</h2>
+          <p className="helper">Pre-monsoon preventive plan from exact open-issue counts.
+            Rule-based checklist (labelled as such), not a weather or flood forecast.
+            Use Monsoon mode on the authority dashboard to re-rank the queue the same way.</p>
+        </div>
+        <div className="flex flex-wrap gap-2 text-sm">
+          {[["Open drainage faults", data.monsoon.openDrainage],
+            ["Garbage points (drain-blocking risk)", data.monsoon.openGarbage],
+            ["Potholes near drainage faults", data.monsoon.potholesNearDrainage],
+            ["Broken streetlights", data.monsoon.openStreetlights],
+            ["Illegal parking (access risk)", data.monsoon.openParking]].map(([label, v]: any) => (
+            <span key={label} className="badge bg-sky-100 font-semibold text-sky-900">{label}: {v}</span>))}
+        </div>
+        {data.monsoon.drainageHotspots.length > 0 && (
+          <div>
+            <h3 className="text-sm font-bold">Drainage hotspots, ranked</h3>
+            <ol className="mt-1 list-decimal space-y-1 pl-5 text-sm">
+              {data.monsoon.drainageHotspots.map((h: any) => (
+                <li key={h.areaName}><b>{h.areaName}</b> — {h.open} open / {h.total} total,
+                  ~{h.forecastNext30} expected next 30 days. {h.recommendation}</li>))}
+            </ol>
+          </div>)}
+        <div>
+          <h3 className="text-sm font-bold">Pre-monsoon preventive checklist</h3>
+          <ul className="mt-1 space-y-1 text-sm">
+            {data.monsoon.checklist.map((c: string, i: number) => (
+              <li key={i} className="flex gap-2"><span aria-hidden>☐</span><span>{c}</span></li>))}
+          </ul>
+        </div>
+        <p className="text-xs text-slate-500">{data.monsoon.basis}</p>
+      </section>)}
       <MapView pins={pins} height={360} heatToggle />
       <section className="space-y-3">
         <div><h2 className="section-title">Recurrence hotspots</h2><p className="helper">Ranked by expected recurrence in the next 30 days. Scroll sideways on small screens to see cost and recommendation.</p></div>

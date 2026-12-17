@@ -6,6 +6,7 @@ import { CATEGORIES, OPEN_STATUSES, categoryById, trackingCode } from "@/lib/con
 import { publicIssue, priorityFor, ISSUE_INCLUDE } from "@/lib/issues";
 import { haversineMeters, DUPLICATE_RADIUS_M } from "@/lib/geo";
 import { analysePhoto } from "@/lib/ai";
+import { checkRateLimit, rateLimitResponse } from "@/lib/ratelimit";
 
 export async function GET(req: Request) {
   const q = new URL(req.url).searchParams;
@@ -24,6 +25,8 @@ export async function GET(req: Request) {
 
 const PHOTO_RE = /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/;
 export async function POST(req: Request) {
+  const rl = checkRateLimit(req, "report");
+  if (!rl.allowed) return NextResponse.json(rateLimitResponse(rl), { status: 429, headers: { "Retry-After": String(rl.retryAfterSeconds) } });
   const me = await currentUser();
   const body = await req.json().catch(() => ({}));
   const { title, description, category, areaId, lat, lng, photoData, reporterName } = body;

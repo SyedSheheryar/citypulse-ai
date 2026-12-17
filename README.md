@@ -15,6 +15,25 @@ and rough PKR repair-cost estimates so the authority can fix causes, not just co
 
 No hardware is required: photo upload + GPS/map pin replaces cameras and sensors.
 
+## Problem Statement
+
+Pakistani cities such as Sahiwal face damaged roads, potholes, overflowing garbage,
+broken streetlights, drainage failures, water leaks, illegal parking and unsafe public
+infrastructure. Citizens have no single trusted channel to report a fault with evidence;
+authorities cannot easily judge urgency, avoid duplicate complaints, prove a repair was
+actually done, or plan preventive work before the next monsoon. CITYPULSE AI closes that
+loop: photo evidence → AI detection with confidence and limitations → explainable
+priority → verified assignment → AI-verified repair → citizen tracking → predictive,
+monsoon-aware planning.
+
+## Live Demo & Video
+
+- **Live app:** https://citypulse-ai-murex.vercel.app
+- **GitHub:** https://github.com/SyedSheheryar/citypulse-ai
+- **Demo video (3 minutes):** to be added (public Google Drive link) before final
+  submission on 20 Dec 2026. Script: [`DEMO_SCRIPT.md`](./DEMO_SCRIPT.md).
+- **AI transparency:** `/transparency` on the live app ("How our AI decides").
+
 ## Modules
 
 ### 1. Smart Infrastructure Monitoring
@@ -73,6 +92,27 @@ No hardware is required: photo upload + GPS/map pin replaces cameras and sensors
   this new path is pending deployment — the underlying Gemini vision path was verified
   live on 12 Dec 2026.)
 
+### 5. Trust & Decision Layer (differentiators)
+
+- **🌧️ Monsoon / flood-risk mode** (dashboard toggle, Sahiwal-specific): deterministic
+  re-ranking of the open queue with transparent added flood-risk points (drainage +18,
+  garbage blocking drains +8, pothole near an open drainage fault +10, other pothole +5,
+  streetlight +3, parking/other +2, severity ≥4 +4, safety ≥4 +3; capped +25). Original
+  scores stay visible beside monsoon scores with per-issue reasons; toggling off restores
+  the exact original order. No database writes. `/insights` adds a **Monsoon readiness**
+  panel: ranked drainage hotspots + a rule-based pre-monsoon preventive checklist from
+  exact counts (labelled planning aid, not a weather forecast).
+- **⏳ "What if we delay?" explainer** (issue page, authority): deterministic 7/14/30-day
+  simulation — projected priority (same formula), SLA breach date, report growth and
+  PKR cost escalation — with every assumption listed. Gemini only rephrases the computed
+  JSON into English + Urdu; labelled offline fallback otherwise. Never certainty.
+- **🤖 AI transparency panel** (`/transparency`, linked in header + footer): each of the
+  four AI call types with inputs, strict output schema, guardrails and fallback; model
+  fallback chain; live `AiLog` aggregates (calls, fallback rate, latency) for the
+  authority role only.
+- **Rate limiting:** generous per-IP limits on login (30/10 min), report submission
+  (60/hour) and tracking lookup (240/min) blunt scripted abuse without blocking judges.
+
 ## Pages
 
 | Route | Who | Purpose |
@@ -84,7 +124,8 @@ No hardware is required: photo upload + GPS/map pin replaces cameras and sensors
 | `/dashboard` | Authority | Priority queue, filters, map + list, analytics |
 | `/issues/[id]` | Authority / field | Photo, AI analysis, priority breakdown, timeline, assignment |
 | `/field` | Field team | Assigned tasks, status updates, resolution photo |
-| `/insights` | Authority / public | Hotspots, 30-day forecast, PKR estimates, AI summary |
+| `/insights` | Authority / public | Hotspots, 30-day forecast, PKR estimates, AI summary, monsoon readiness |
+| `/transparency` | Everyone (stats: authority) | How our AI decides — prompt engineering, guardrails, fallbacks, AI-call stats |
 
 ## Tech stack
 
@@ -96,6 +137,32 @@ No hardware is required: photo upload + GPS/map pin replaces cameras and sensors
 - **Leaflet + OpenStreetMap** loaded via CDN (map tiles need internet; the issue list
   works without the map)
 - **scrypt** password hashing + signed **HMAC session cookie**
+
+## AI Tools & Prompt Engineering Architecture
+
+Four Gemini call types, all server-side only, all demanding **strict JSON** validated
+field-by-field, all logged in `AiLog`, all with honest labelled fallbacks:
+(1) **fault detection** from the citizen photo (category/severity/safety/confidence/
+evidence/limitations; citizen text framed as untrusted data); (2) **resolution
+verification** comparing before/after photos (verdict + confidence + evidence; never
+blocks the workflow); (3) **authority briefing + insights summary** rephrasing
+database-computed statistics JSON into English + Urdu without inventing numbers;
+(4) **delay explainer** rephrasing a deterministic delay simulation. Model fallback
+chain `gemini-3.5-flash-lite → gemini-flash-latest → gemini-2.5-flash`, 20 s timeout,
+temperature 0.2. Exact prompts: [`AI_USAGE.md`](./AI_USAGE.md); live design panel:
+`/transparency`. Numbers that decide priority, monsoon ranking, forecasts and delay
+projections are computed in deterministic, unit-tested code — the model never invents
+them.
+
+## How this maps to the evaluation rubric
+
+| Criterion | Evidence in this project |
+|---|---|
+| Functional Completeness & Engineering (25) | End-to-end citizen→AI→authority→field→verified-repair→tracking workflow; RBAC; duplicate merging; audit timeline; 91 automated tests (`npm test`) |
+| AI Engineering / Prompt Engineering & Innovation (25) | Four structured-output Gemini call types with injection framing, schema validation, confidence thresholds, model fallback chain; AI resolution verification; grounded EN/Urdu briefing + delay explainer; `/transparency` panel; exact prompt log in `AI_USAGE.md` |
+| UI/UX + Data + Product (20) | EN/Urdu citizen screens, mobile bottom nav, heatmap, SLA badges, before/after slider, monsoon badges with reasons, empty/error/loading states, accessibility labels |
+| Problem Relevance / Practical Impact (15) | Sahiwal areas/departments, PKR estimates, monsoon/flood-risk mode + readiness checklist, no-hardware phone-first reporting, sample data labelled |
+| Deployment / Security / Responsible AI (15) | Live on Vercel + Neon; secrets only in env vars; server-side RBAC; own-report guard; rate limiting; honest fallbacks; human-in-the-loop everywhere |
 
 ## Demo accounts
 
@@ -240,9 +307,15 @@ Exact sequence:
 8. Sign out. Go to `/track`, enter the tracking code from step 3, and confirm the full
    timeline: reported → verified → assigned → in progress → resolved.
 9. Visit `/insights`: hotspot ranking + map, the 30-day forecast with assumptions,
-   PKR cost-estimate ranges, preventive recommendations and the AI (or labelled
-   offline-fallback) summary.
-10. Optional checks: report the same fault again near the same pin to see duplicate
+   PKR cost-estimate ranges, preventive recommendations, the **Monsoon readiness**
+   checklist and the AI (or labelled offline-fallback) summary.
+10. On `/dashboard`, toggle **🌧️ Monsoon mode** and watch drainage/water faults rise
+    with transparent added points; toggle off to restore the exact original order.
+    Open a Critical issue and read **⏳ What if we delay?** (7/14/30-day projection),
+    then generate the English + Urdu explanation.
+11. Visit `/transparency` ("How our AI decides") for the four AI call types, guardrails
+    and fallbacks; as authority it also shows live AI-call statistics.
+12. Optional checks: report the same fault again near the same pin to see duplicate
     merging raise the report count; try opening `/dashboard` as a citizen to see the
     server-side 403.
 
@@ -273,6 +346,10 @@ Water & Sewerage · Traffic & Parking · Parks & Public Spaces.
   blank but lists, forms and workflows still work.
 - Demo accounts share one published password (`demo1234`) for evaluation convenience;
   a production deployment would need real account provisioning and password policies.
+- **Monsoon points and delay projections are transparent heuristics**, not weather
+  forecasts or guarantees; assumptions are shown wherever the numbers appear.
+- **Rate limiting is in-memory per server instance** — a first line of defence against
+  scripted abuse, not a distributed limiter.
 
 ## Further documentation
 

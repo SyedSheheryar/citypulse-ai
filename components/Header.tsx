@@ -7,6 +7,7 @@ const LINKS = [
   { href: "/", label: "City Overview" }, { href: "/report", label: "Report Issue" },
   { href: "/track", label: "Track" }, { href: "/dashboard", label: "Authority" },
   { href: "/field", label: "Field Team" }, { href: "/insights", label: "Insights" },
+  { href: "/transparency", label: "AI Transparency" },
 ];
 export default function Header() {
   const [me, setMe] = useState<Me | null>(null);

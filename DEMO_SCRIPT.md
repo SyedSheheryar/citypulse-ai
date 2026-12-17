@@ -2,8 +2,12 @@
 
 DATUM Society GenAI Mastermind, CUI Sahiwal — Problem Set 01.
 Scenario: **pothole photo upload → AI detection/severity/confidence → map pin →
-priority ranking vs other issues → authority verify + assign → field team resolve with
-photo → citizen tracking timeline → insights hotspot → closing impact/scalability.**
+priority ranking → monsoon mode re-ranking → "what if we delay?" → authority verify +
+assign → field team resolve with AI-verified photo → citizen tracking → monsoon
+readiness + forecast → AI transparency → closing impact/scalability.**
+Trust & Decision Layer moments are woven in below; to stay inside 3:00 we CUT the
+dashboard filter click, the heatmap toggle, generating the daily briefing live
+(mention it in one line instead), and reading the AI summary aloud.
 
 ## Before recording (setup checklist)
 
@@ -60,21 +64,28 @@ Then point to the **priority score and its breakdown**, and the tracking code.
 > score out of 100: severity 35, safety 25, location 15, report count 15, age 10.
 > No black box — every point is explained. I also get a tracking code."
 
-### 1:25–1:50 — Authority dashboard: ranking, verify, assign
+### 1:25–1:50 — Authority: monsoon mode + "what if we delay?" + verify/assign
 
 **Clicks:** Sign out → login `authority@citypulse.demo` / `demo1234` → **Dashboard**
-(`/dashboard`). Point to the queue order and the new pothole's rank/band; quickly apply
-one filter (e.g. category = Pothole, or priority = Critical/High). Open the issue →
-**Verify** → assign department **Roads & Infrastructure** + field team → save.
+(`/dashboard`). Point to the queue order, then click **🌧️ Turn on monsoon mode** and
+point to a drainage card rising with its `Monsoon 50.5 → 68.5 (+18)` badge and reason
+line. Toggle it back **off** (exact original order returns). Open the top Critical
+issue → scroll to **⏳ What if we delay?** → point to the +30-day row (projected score,
+SLA breach, cost growth) and the assumptions toggle. Back to your pothole → **Verify**
+→ assign **Roads & Infrastructure** + field team → save.
 
 **Say:**
 > "Now the authority. Issues are ranked by that score, so the most dangerous fault is
-> first — not the loudest complaint. I can filter by area, category, status or
-> priority, on the map or the list. I verify the report — a human always confirms the
-> AI — and assign it to Roads and Infrastructure and a field team. Note: nobody can
-> verify or resolve their own report; that's enforced on the server."
+> first — not the loudest complaint. And because this is Sahiwal: monsoon mode. One
+> toggle re-ranks the queue for flood risk — drainage faults rise with transparent
+> added points and a stated reason, original scores stay visible, and toggling off
+> restores the exact order. On any issue I can ask: what if we delay? Seven, fourteen,
+> thirty days — projected priority, SLA breach date, repair-cost growth, every
+> assumption listed; AI explains it in English and Urdu, but the numbers are computed,
+> never invented. I verify the report — a human always confirms the AI — and assign it.
+> Nobody can verify their own report; that's enforced on the server."
 
-### 1:50–2:15 — Field team resolves with photo
+### 1:50–2:12 — Field team resolves with photo
 
 **Clicks:** Sign out → login `field@citypulse.demo` / `demo1234` → **Field** (`/field`).
 Open the assigned task → mark **In progress** → upload `repaired.jpg` → **Mark resolved
@@ -87,7 +98,7 @@ Open the assigned task → mark **In progress** → upload `repaired.jpg` → **
 > after. If AI is ever unavailable, it says so and the authority confirms manually —
 > the verdict never blocks the repair, and nothing is fabricated."
 
-### 2:15–2:35 — Citizen tracking timeline
+### 2:12–2:30 — Citizen tracking timeline
 
 **Clicks:** Sign out → **Track** (`/track`) → enter the tracking code from 0:55–1:25 →
 show the timeline top to bottom.
@@ -97,21 +108,24 @@ show the timeline top to bottom.
 > timeline: reported, verified, assigned, in progress, resolved, each step timestamped
 > in an audit trail. That transparency is what makes people report the next fault."
 
-### 2:35–2:55 — Insights: hotspot + forecast
+### 2:30–2:52 — Insights: monsoon readiness + forecast, then AI transparency
 
-**Clicks:** **Dashboard** → **Generate today's briefing** (show English + Urdu, note the
-generated-at time and data basis; toggle the map **Heatmap** on briefly, point to an
-**Overdue** SLA badge). Then **Insights** (`/insights`): top hotspot, 30-day forecast
-with assumptions, PKR cost-estimate range, AI summary.
+**Clicks:** **Insights** (`/insights`): point to **🌧️ Monsoon readiness** (ranked
+drainage hotspots + preventive checklist), then the top recurrence hotspot and 30-day
+forecast. Mention the dashboard's English + Urdu daily briefing in one line (do not
+generate it live — cut for time). Then **AI Transparency** (`/transparency`): flash the
+four AI call types and the fallback labels; if still signed in as authority, point to
+the live AI-call statistics.
 
 **Say:**
-> "Each morning the authority gets a briefing in English and Urdu — open and Critical
-> counts, what's overdue against its SLA, the top hotspot, and the first three actions —
-> every number from the database, never invented. And prediction: recurring hotspots by
-> area and category, a transparent 30-day forecast with stated assumptions, and PKR
-> repair-cost estimates labelled as estimates. Fix the line, not just the leak."
+> "Prediction, Sahiwal-style: monsoon readiness ranks the drainage hotspots and gives a
+> pre-monsoon checklist from exact counts, beside a transparent 30-day forecast with
+> stated assumptions and PKR estimates labelled as estimates. Each morning the authority
+> also gets an English and Urdu briefing from the same database numbers. And because
+> trustworthy AI matters: this public panel shows every AI call — its schema, guardrails,
+> confidence thresholds and honest fallback. Nothing is a black box."
 
-### 2:55–3:00 — Closing impact / scalability
+### 2:52–3:00 — Closing impact / scalability
 
 **Clicks:** Return to `/` home overview. Hold for the final line.
 
@@ -124,8 +138,10 @@ with assumptions, PKR cost-estimate range, AI summary.
 
 - **AI slow (>5 s):** use the fallback line in the setup checklist, keep talking about
   the priority formula, and cut to the result when it appears. Do not re-submit.
-- **Running long at 1:50:** skip the dashboard filter click; go straight to verify/assign.
-- **Running long at 2:35:** show only the top hotspot + one line of the AI summary.
+- **Running long at 1:50:** skip the delay-explainer scroll; keep the monsoon toggle
+  (it is the unique Sahiwal moment) and go straight to verify/assign.
+- **Running long at 2:30:** show only monsoon readiness + one forecast line, then flash
+  `/transparency` for 3 seconds without reading it.
 - **Map tiles slow:** point at the list instead and say "the list works even if map
   tiles can't load" — that's a designed behaviour, not a failure.
 - Never claim seeded sample issues are real city data, and never read out any API key

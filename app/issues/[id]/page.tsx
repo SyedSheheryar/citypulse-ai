@@ -4,7 +4,8 @@ import Link from "next/link";
 import { api, fetchMe, compressPhoto, Me } from "@/lib/client";
 import MapView from "@/components/MapView";
 import { StatusBadge, BandBadge, ScoreBreakdown, Timeline, AiStatusLabel, CostEstimate, BeforeAfter, VerdictBadge, SlaBadge, CardSkeletons } from "@/components/IssueBits";
-import { categoryById } from "@/lib/constants";
+import { categoryById, fmtPKR } from "@/lib/constants";
+import { simulateDelay } from "@/lib/delay";
 
 export default function IssueDetail({ params }: { params: { id: string } }) {
   const [issue, setIssue] = useState<any>(null);
@@ -15,6 +16,8 @@ export default function IssueDetail({ params }: { params: { id: string } }) {
   const [note, setNote] = useState("");
   const [resolutionPhoto, setResolutionPhoto] = useState("");
   const [error, setError] = useState(""); const [busy, setBusy] = useState(false);
+  const [delay, setDelay] = useState<any>(null);
+  const [delayBusy, setDelayBusy] = useState(false); const [delayError, setDelayError] = useState("");
   async function load() {
     const d = await api(`/api/issues/${params.id}`); setIssue(d.issue);
   }
@@ -29,6 +32,11 @@ export default function IssueDetail({ params }: { params: { id: string } }) {
         body: JSON.stringify({ action, note: note || undefined, ...extra }) });
       setIssue(d.issue); setNote("");
     } catch (err: any) { setError(err.message); } finally { setBusy(false); }
+  }
+  async function explainDelay() {
+    setDelayBusy(true); setDelayError("");
+    try { setDelay(await api(`/api/issues/${params.id}/delay`, { method: "POST" })); }
+    catch (err: any) { setDelayError(err.message); } finally { setDelayBusy(false); }
   }
   async function meToo() {
     setBusy(true); setError("");
@@ -194,6 +202,75 @@ export default function IssueDetail({ params }: { params: { id: string } }) {
                   </div>)}
               </div>)}
           </section>
+          {me?.role === "authority" && !["resolved", "rejected"].includes(issue.status) && (() => {
+            const sim = simulateDelay({ title: issue.title, trackingCode: issue.trackingCode,
+              status: issue.status, category: issue.category, aiCategory: issue.aiCategory,
+              severity: issue.severity, safetyRisk: issue.safetyRisk,
+              areaImportance: issue.areaImportance, areaName: issue.areaName,
+              reportCount: issue.reportCount, priorityScore: issue.priorityScore,
+              priorityBand: issue.priorityBand, estimatedCostMin: issue.estimatedCostMin,
+              estimatedCostMax: issue.estimatedCostMax, createdAt: issue.createdAt });
+            return (
+          <section className="card space-y-3 border-l-4 border-l-amber2">
+            <div>
+              <h2 className="font-extrabold">⏳ What if we delay?</h2>
+              <p className="helper">Deterministic simulation from this issue's stored data and the
+                same priority formula as the queue. Projections use stated assumptions — they are
+                planning estimates, not certainties.</p>
+            </div>
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[440px] text-left text-sm">
+                <thead><tr className="border-b border-pulse-100 text-xs uppercase tracking-wider text-slate-500">
+                  <th scope="col" className="py-1.5 pr-2">Delay</th>
+                  <th scope="col" className="py-1.5 pr-2">Projected priority</th>
+                  <th scope="col" className="py-1.5 pr-2">Reports</th>
+                  <th scope="col" className="py-1.5 pr-2">SLA</th>
+                  <th scope="col" className="py-1.5">Repair estimate</th>
+                </tr></thead>
+                <tbody>
+                  {sim.horizons.map((h) => (
+                    <tr key={h.delayDays} className="border-b border-pulse-50">
+                      <td className="py-2 pr-2 font-bold">+{h.delayDays} days</td>
+                      <td className="py-2 pr-2"><b>{h.projectedScore}</b> ({h.projectedBand})
+                        {h.scoreDelta > 0 && <span className="text-red-600"> ▲ +{h.scoreDelta}</span>}</td>
+                      <td className="py-2 pr-2">~{h.projectedReports}</td>
+                      <td className="py-2 pr-2">{h.overdueDays > 0
+                        ? <span className="font-semibold text-red-600">{h.overdueDays}d overdue</span>
+                        : "within target"}<span className="block text-xs text-slate-500">breach {h.slaBreachDate}</span></td>
+                      <td className="py-2">{h.costMin !== null && h.costMax !== null
+                        ? `${fmtPKR(h.costMin)} – ${fmtPKR(h.costMax)}` : "—"}
+                        <span className="block text-xs text-slate-500">+{h.costIncreasePct}% vs today</span></td>
+                    </tr>))}
+                </tbody>
+              </table>
+            </div>
+            <details className="text-sm">
+              <summary className="cursor-pointer font-semibold text-pulse-700">Assumptions behind these numbers</summary>
+              <ul className="mt-1 list-disc space-y-1 pl-5 text-slate-600">
+                {sim.assumptions.map((a) => <li key={a}>{a}</li>)}
+              </ul>
+              <p className="mt-1 text-xs text-slate-500">{sim.basis}</p>
+            </details>
+            {delayError && <p className="error-box" role="alert">{delayError}</p>}
+            {delay ? (
+              <div className="space-y-2">
+                <p className="text-xs font-semibold text-pulse-700">
+                  {delay.source === "gemini" ? `🤖 AI explanation (Gemini ${delay.model})` : "Offline rule-based explanation"}
+                </p>
+                {delay.note && <p className="text-sm text-amber-700">{delay.note}</p>}
+                <div><h3 className="mb-1 text-xs font-bold uppercase tracking-wider text-slate-500">English</h3>
+                  <p className="leading-relaxed">{delay.explanation.english}</p></div>
+                <div className="rounded-2xl bg-pulse-50 p-3">
+                  <h3 dir="rtl" lang="ur" className="mb-1 text-right text-xs font-bold text-slate-500">اردو وضاحت</h3>
+                  <p dir="rtl" lang="ur" className="text-right leading-loose">{delay.explanation.urdu}</p>
+                </div>
+              </div>
+            ) : (
+              <button className="btn" disabled={delayBusy} aria-busy={delayBusy} onClick={explainDelay}>
+                {delayBusy && <span className="spinner" aria-hidden />}
+                {delayBusy ? "Explaining…" : "🤖 Explain in English + اردو"}
+              </button>)}
+          </section>); })()}
           <section className="card">
             <h2 className="mb-3 font-extrabold">Audit timeline</h2>
             <Timeline events={issue.events} />

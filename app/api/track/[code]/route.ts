@@ -2,7 +2,10 @@ export const dynamic = "force-dynamic";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { publicIssue, ISSUE_INCLUDE } from "@/lib/issues";
-export async function GET(_req: Request, { params }: { params: { code: string } }) {
+import { checkRateLimit, rateLimitResponse } from "@/lib/ratelimit";
+export async function GET(req: Request, { params }: { params: { code: string } }) {
+  const rl = checkRateLimit(req, "track");
+  if (!rl.allowed) return NextResponse.json(rateLimitResponse(rl), { status: 429, headers: { "Retry-After": String(rl.retryAfterSeconds) } });
   const code = decodeURIComponent(params.code).toUpperCase().trim();
   const issue = await prisma.issue.findUnique({ where: { trackingCode: code },
     include: { ...ISSUE_INCLUDE, events: { orderBy: { createdAt: "asc" } } } });

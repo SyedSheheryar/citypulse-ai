@@ -15,6 +15,9 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         CITYPULSE AI — demonstration system built for the DATUM Society GenAI Mastermind
         (Problem Set 01), CUI Sahiwal. Seeded issues are sample/simulated data and are labelled
         SAMPLE. This is not an official municipal portal.
+        <span className="mt-2 block">
+          <a href="/transparency" className="font-bold text-pulse-700 hover:underline">🤖 How our AI decides — transparency &amp; prompt engineering</a>
+        </span>
       </footer>
     </body></html>
   );
