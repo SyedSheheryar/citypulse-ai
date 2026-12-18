@@ -4,6 +4,7 @@ import { useState } from "react";
 import { categoryById, STATUS_LABEL, fmtPKR } from "@/lib/constants";
 import { bandColor } from "@/lib/priority";
 import { timeAgo } from "@/lib/client";
+import { formatEtaDate } from "@/lib/eta";
 
 export function BandBadge({ band, score }: { band: string; score?: number }) {
   return <span className="badge shrink-0 text-white" title={`Priority band ${band}${score !== undefined ? `, score ${score} of 100` : ""}`}
@@ -47,7 +48,7 @@ export function IssueCard({ issue, monsoon }: { issue: any; monsoon?: any }) {
         {issue.isSample && <span className="rounded bg-slate-200 px-1.5 py-0.5 font-bold text-slate-600" title="Seeded sample/simulated data">SAMPLE</span>}
       </div>
       <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
-        <AiStatusLabel issue={issue} /><SlaBadge issue={issue} /><VerdictBadge issue={issue} />
+        <AiStatusLabel issue={issue} /><SlaBadge issue={issue} /><EtaBadge issue={issue} /><VerdictBadge issue={issue} />
       </div>
       {monsoon && monsoon.reasons.length > 0 && (
         <p className="mt-1.5 text-xs font-medium text-sky-800">🌧️ {monsoon.reasons.join(" · ")}</p>)}
@@ -168,6 +169,74 @@ export function BeforeAfter({ before, after }: { before?: string | null; after?:
         onChange={(e) => setPos(Number(e.target.value))} className="mt-3 min-h-[32px] w-full accent-pulse-600" />
       <p className="text-center text-xs text-slate-500">Drag to compare the original evidence photo with the resolution photo.</p>
     </div>);
+}
+
+/** Compact repair-time badge for queue / field-team cards. */
+export function EtaBadge({ issue }: { issue: any }) {
+  const eta = issue.eta, info = issue.etaInfo;
+  if (!eta || !info || ["resolved", "rejected"].includes(issue.status)) return null;
+  const date = formatEtaDate(eta.expectedDate);
+  if (info.state === "overdue")
+    return <span className="badge bg-red-600 text-white"
+      title={`Authority committed to fix by ${date}; ${info.overdueDays} day(s) past that promise.`}>
+      📅 Repair overdue {info.overdueDays}d · was due {date}</span>;
+  if (info.state === "due_today")
+    return <span className="badge bg-amber-500 text-white"
+      title={`Authority committed to fix by today (${date}).`}>
+      📅 Repair due today</span>;
+  return <span className="badge bg-pulse-100 font-semibold text-pulse-800"
+    title={`Authority committed to fix by ${date}.`}>
+    📅 Repair by {date} · in {info.daysLeft}d</span>;
+}
+
+/** Prominent citizen-facing repair-time panel (EN + Urdu). */
+export function EtaPanel({ issue, lang = "en" }: { issue: any; lang?: "en" | "ur" }) {
+  const eta = issue.eta, info = issue.etaInfo;
+  const ur = lang === "ur";
+  if (!eta || !info || info.state === "none" || info.state === "closed") {
+    if (["resolved", "rejected"].includes(issue.status)) return null;
+    return (
+      <section className="rounded-2xl border border-dashed border-slate-300 bg-slate-50 p-4" aria-label="Expected repair time">
+        <p className="font-bold text-slate-700">📅 {ur ? "متوقع مرمت کا وقت" : "Expected repair time"}</p>
+        <p className="mt-1 text-sm text-slate-600">
+          {ur ? "حکام نے ابھی مرمت کا وقت نہیں بتایا۔ جیسے ہی وقت طے ہوگا، یہاں دکھایا جائے گا۔"
+              : "The authority has not given a repair time yet. As soon as a date is committed, it will appear here."}
+        </p>
+      </section>);
+  }
+  const date = formatEtaDate(eta.expectedDate);
+  const tone = info.state === "overdue" || info.state === "completed_late"
+    ? "border-red-300 bg-red-50" : info.state === "due_today"
+    ? "border-amber-300 bg-amber-50" : "border-pulse-200 bg-pulse-50";
+  const headline = ur
+    ? info.state === "completed_on_time" ? `✅ وعدے کے مطابق مرمت مکمل ہو گئی (وعدہ: ${date})`
+      : info.state === "completed_late" ? `مرمت مکمل ہوئی، مگر وعدے سے ${info.completedDaysLate} دن دیر سے (وعدہ: ${date})`
+      : info.state === "overdue" ? `⚠️ مرمت کا وعدہ ${info.overdueDays} دن گزر چکا ہے — وعدہ تھا: ${date}`
+      : info.state === "due_today" ? `📅 آج مرمت مکمل ہونے کا وعدہ ہے (${date})`
+      : `📅 متوقع مرمت: ${date} (${info.daysLeft} دن باقی)`
+    : info.state === "completed_on_time" ? `✅ Repaired on time — promised by ${date}`
+      : info.state === "completed_late" ? `Repaired ${info.completedDaysLate} day(s) after the promised date (${date})`
+      : info.state === "overdue" ? `⚠️ Repair overdue by ${info.overdueDays} day(s) — promised by ${date}`
+      : info.state === "due_today" ? `📅 Expected repair by today, ${date}`
+      : `📅 Expected repair by ${date} (in ${info.daysLeft} day${info.daysLeft === 1 ? "" : "s"})`;
+  return (
+    <section className={`rounded-2xl border p-4 ${tone}`} aria-label="Expected repair time">
+      <p className="text-base font-extrabold text-pulse-900">{headline}</p>
+      {!ur && (
+        <p dir="rtl" lang="ur" className="mt-1 text-right text-sm leading-loose text-slate-600">
+          {info.state === "overdue" ? `مرمت کا وعدہ ${info.overdueDays} دن گزر چکا ہے۔`
+            : info.state === "due_today" ? "آج مرمت مکمل ہونے کا وعدہ ہے۔"
+            : info.state === "on_track" ? `متوقع مرمت: ${date} (${info.daysLeft} دن باقی)`
+            : info.state === "completed_on_time" ? "وعدے کے مطابق مرمت مکمل ہو گئی۔"
+            : `مرمت وعدے سے ${info.completedDaysLate} دن دیر سے مکمل ہوئی۔`}
+        </p>)}
+      {eta.note && <p className="mt-1 text-sm text-slate-700">
+        <b>{ur ? "حکام کا نوٹ:" : "Authority note:"}</b> {eta.note}</p>}
+      <p className="mt-1 text-xs text-slate-500">
+        {ur ? `وعدہ کرنے والے: ${eta.by}` : `Committed by ${eta.by}`}
+        {eta.at ? ` · ${new Date(eta.at).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}` : ""}
+      </p>
+    </section>);
 }
 
 export function Skeleton({ className = "" }: { className?: string }) {

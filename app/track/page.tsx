@@ -3,7 +3,7 @@ import { Suspense, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { api } from "@/lib/client";
-import { StatusBadge, BandBadge, Timeline, AiStatusLabel, VerdictBadge, BeforeAfter } from "@/components/IssueBits";
+import { StatusBadge, BandBadge, Timeline, AiStatusLabel, VerdictBadge, BeforeAfter, EtaPanel } from "@/components/IssueBits";
 import { categoryById, STATUS_LABEL, STATUS_UR } from "@/lib/constants";
 
 function TrackInner() {
@@ -67,6 +67,7 @@ function TrackInner() {
             </p>
             <div className="mt-2 flex flex-wrap items-center gap-2"><AiStatusLabel issue={issue} /><VerdictBadge issue={issue} /></div>
           </div>
+          <EtaPanel issue={issue} lang={lang} />
           {(issue.photoData || issue.resolutionPhotoData) &&
             <BeforeAfter before={issue.photoData} after={issue.resolutionPhotoData} />}
           <div>

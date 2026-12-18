@@ -210,6 +210,16 @@ are logged in `AiLog` (`summary`, `briefing`). Authority-only (server RBAC).
   prompt-engineering panel (four call types, schemas, guardrails, fallbacks, model
   chain); live `AiLog` aggregates (counts by kind, fallback rate, avg latency) only
   for the authority role — no prompts, keys or citizen data exposed.
+- **Authority repair-time commitment / ETA** (`lib/eta.ts` +
+  `POST /api/issues/[id]/eta`, authority RBAC + own-report guard, open issues only):
+  quick choices or custom date (today…+90 days, Asia/Karachi calendar dates) with an
+  optional citizen note and SLA-target guidance (past-SLA dates warn, not block).
+  Stored as JSON in `AiLog.detail` (kind `eta_commitment`, latest wins, `cleared`
+  removes) — **no schema change** — and mirrored as a citizen-visible `StatusEvent`;
+  excluded from AI-transparency aggregates (not an AI call). `publicIssue` adds
+  `eta` + computed `etaInfo` (on_track / due_today / overdue / completed_on_time /
+  completed_late) to list, detail and track payloads via the single batched
+  `ISSUE_INCLUDE`; `/api/stats` adds committed/due-today/overdue counts in one query.
 - **Rate limiting** (`lib/ratelimit.ts`): generous in-memory fixed-window per-IP
   limits on login (30/10 min), report submission (60/hour) and tracking lookup
   (240/min), returning 429 + `Retry-After`. Per-instance on serverless — first line

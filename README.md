@@ -116,6 +116,13 @@ monsoon-aware planning.
   authority role only.
 - **Rate limiting:** generous per-IP limits on login (30/10 min), report submission
   (60/hour) and tracking lookup (240/min) blunt scripted abuse without blocking judges.
+- **📅 Authority repair-time commitment (ETA):** on any open issue the authority commits
+  "we will fix this by <date>" (quick choices Today/Tomorrow/2 days/3 days/1 week or a
+  custom date, optional note, SLA-target guidance with a past-SLA warning). Citizens see
+  a live countdown on the tracking page in English + Urdu (on track / due today /
+  overdue in red / repaired on time or late vs the promise); queue and field cards carry
+  ETA badges and the dashboard counts overdue commitments. Every set/update/clear is on
+  the audit timeline; authority-only, own-report guard, no schema change.
 
 ## Pages
 

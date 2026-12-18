@@ -2,10 +2,30 @@ export const dynamic = "force-dynamic";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { OPEN_STATUSES } from "@/lib/constants";
+import { etaInfo, isValidDateOnly } from "@/lib/eta";
 export async function GET() {
   const issues = await prisma.issue.findMany({
-    select: { category: true, status: true, priorityBand: true, createdAt: true,
+    select: { id: true, category: true, status: true, priorityBand: true, createdAt: true,
       resolvedAt: true, reportCount: true, isSample: true } });
+  // Latest repair-time commitment per issue (one batched query, no N+1).
+  const etaLogs = await prisma.aiLog.findMany({
+    where: { kind: "eta_commitment", issueId: { not: null } },
+    orderBy: { createdAt: "desc" }, select: { issueId: true, detail: true } });
+  const latestEta = new Map<string, { expectedDate: string } | null>();
+  for (const log of etaLogs) {
+    if (!log.issueId || latestEta.has(log.issueId)) continue;
+    let d: any = {}; try { d = JSON.parse(log.detail || "{}"); } catch { d = {}; }
+    latestEta.set(log.issueId,
+      !d.cleared && isValidDateOnly(d.expectedDate) ? { expectedDate: d.expectedDate } : null);
+  }
+  let etaCommitted = 0, etaDueToday = 0, etaOverdue = 0;
+  for (const i of issues) {
+    if (!OPEN_STATUSES.includes(i.status)) continue;
+    const info = etaInfo(latestEta.get(i.id) || null, i.status, i.resolvedAt);
+    if (info.state !== "none") etaCommitted++;
+    if (info.state === "due_today") etaDueToday++;
+    if (info.state === "overdue") etaOverdue++;
+  }
   const open = issues.filter((i) => OPEN_STATUSES.includes(i.status));
   const byCategory: Record<string, number> = {}, byStatus: Record<string, number> = {}, byBand: Record<string, number> = {};
   for (const i of issues) {
@@ -30,6 +50,7 @@ export async function GET() {
     critical: open.filter((i) => i.priorityBand === "Critical").length,
     totalReports: issues.reduce((s, i) => s + i.reportCount, 0),
     sampleCount: issues.filter((i) => i.isSample).length,
+    etaCommitted, etaDueToday, etaOverdue,
     byCategory, byStatus, byBand, avgResolutionDays, trend,
   });
 }

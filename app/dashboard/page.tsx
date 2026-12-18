@@ -85,6 +85,11 @@ export default function Dashboard() {
             <ul className="mt-2 space-y-1 text-sm">
               <li>Open issues: <b>{stats.open}</b> · Critical: <b className="text-red-600">{stats.critical}</b></li>
               <li>Resolved: <b>{stats.resolved}</b>{stats.avgResolutionDays ? ` · avg ${stats.avgResolutionDays} days` : ""}</li>
+              <li>📅 Repair-time commitments: <b>{stats.etaCommitted ?? 0}</b>
+                {(stats.etaDueToday ?? 0) > 0 && <> · <b className="text-amber-600">{stats.etaDueToday} due today</b></>}
+                {(stats.etaOverdue ?? 0) > 0
+                  ? <> · <b className="text-red-600">{stats.etaOverdue} overdue</b></>
+                  : <> · none overdue</>}</li>
               {Object.entries(stats.byBand).map(([b, n]: any) =>
                 <li key={b}>{b}: <b>{n}</b></li>)}
             </ul>

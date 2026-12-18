@@ -1,6 +1,7 @@
 import { computePriority } from "./priority";
 import { categoryById } from "./constants";
 import { slaInfo } from "./sla";
+import { etaInfo, isValidDateOnly } from "./eta";
 
 export function priorityFor(opts: {
   severity: number | null; safetyRisk: number | null; category: string;
@@ -42,6 +43,23 @@ export function resolutionRecords(i: any) {
   };
 }
 
+/** Latest authority repair-time commitment, stored as JSON in AiLog.detail
+ *  (kind "eta_commitment"; a {cleared:true} record removes it). History is
+ *  kept in the audit timeline; only the latest record is the live promise. */
+export function etaRecord(i: any) {
+  const logs = (i.aiLogs || []) as any[];
+  const log = logs.find((l) => l.kind === "eta_commitment");
+  if (!log) return null;
+  let d: any = {}; try { d = JSON.parse(log.detail || "{}"); } catch { d = {}; }
+  if (d.cleared || !isValidDateOnly(d.expectedDate)) return null;
+  return {
+    expectedDate: d.expectedDate as string,
+    note: typeof d.note === "string" && d.note ? d.note : null,
+    by: typeof d.by === "string" && d.by ? d.by : "City authority",
+    at: log.createdAt,
+  };
+}
+
 export function publicIssue(i: any, opts: { detail?: boolean } = {}) {
   const base = {
     id: i.id, trackingCode: i.trackingCode, title: i.title, description: i.description,
@@ -60,6 +78,8 @@ export function publicIssue(i: any, opts: { detail?: boolean } = {}) {
     createdAt: i.createdAt, updatedAt: i.updatedAt, resolvedAt: i.resolvedAt,
     hasPhoto: !!i.photoData, hasResolutionPhoto: !!i.resolutionPhotoData,
     sla: slaInfo(i.priorityBand, i.createdAt, i.status),
+    eta: etaRecord(i),
+    etaInfo: etaInfo(etaRecord(i), i.status, i.resolvedAt),
     ...resolutionRecords(i),
   };
   if (!opts.detail) return base;
@@ -71,5 +91,5 @@ export function publicIssue(i: any, opts: { detail?: boolean } = {}) {
 function safeJson(s: string) { try { return JSON.parse(s); } catch { return {}; } }
 import type { Prisma } from "@prisma/client";
 export const ISSUE_INCLUDE: Prisma.IssueInclude = { area: true, department: true, assignedTo: true,
-  aiLogs: { where: { kind: { in: ["resolution_verification", "resolution_confirmation"] } },
+  aiLogs: { where: { kind: { in: ["resolution_verification", "resolution_confirmation", "eta_commitment"] } },
     orderBy: { createdAt: "desc" } } };

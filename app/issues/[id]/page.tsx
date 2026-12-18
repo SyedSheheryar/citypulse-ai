@@ -3,9 +3,10 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { api, fetchMe, compressPhoto, Me } from "@/lib/client";
 import MapView from "@/components/MapView";
-import { StatusBadge, BandBadge, ScoreBreakdown, Timeline, AiStatusLabel, CostEstimate, BeforeAfter, VerdictBadge, SlaBadge, CardSkeletons } from "@/components/IssueBits";
+import { StatusBadge, BandBadge, ScoreBreakdown, Timeline, AiStatusLabel, CostEstimate, BeforeAfter, VerdictBadge, SlaBadge, CardSkeletons, EtaBadge, EtaPanel } from "@/components/IssueBits";
 import { categoryById, fmtPKR } from "@/lib/constants";
 import { simulateDelay } from "@/lib/delay";
+import { ETA_QUICK_CHOICES, karachiToday, addDays, etaGuidance, formatEtaDate } from "@/lib/eta";
 
 export default function IssueDetail({ params }: { params: { id: string } }) {
   const [issue, setIssue] = useState<any>(null);
@@ -18,6 +19,9 @@ export default function IssueDetail({ params }: { params: { id: string } }) {
   const [error, setError] = useState(""); const [busy, setBusy] = useState(false);
   const [delay, setDelay] = useState<any>(null);
   const [delayBusy, setDelayBusy] = useState(false); const [delayError, setDelayError] = useState("");
+  const [etaDate, setEtaDate] = useState(""); const [etaNote, setEtaNote] = useState("");
+  const [etaBusy, setEtaBusy] = useState(false); const [etaError, setEtaError] = useState("");
+  const [etaMsg, setEtaMsg] = useState("");
   async function load() {
     const d = await api(`/api/issues/${params.id}`); setIssue(d.issue);
   }
@@ -37,6 +41,21 @@ export default function IssueDetail({ params }: { params: { id: string } }) {
     setDelayBusy(true); setDelayError("");
     try { setDelay(await api(`/api/issues/${params.id}/delay`, { method: "POST" })); }
     catch (err: any) { setDelayError(err.message); } finally { setDelayBusy(false); }
+  }
+  useEffect(() => {
+    if (issue?.eta) { setEtaDate(issue.eta.expectedDate); setEtaNote(issue.eta.note || ""); }
+  }, [issue?.eta?.expectedDate]);
+  async function saveEta(clear = false) {
+    setEtaBusy(true); setEtaError(""); setEtaMsg("");
+    try {
+      const d = await api(`/api/issues/${params.id}/eta`, { method: "POST",
+        body: JSON.stringify(clear ? { clear: true }
+          : { expectedDate: etaDate, note: etaNote || undefined }) });
+      setIssue(d.issue);
+      setEtaMsg(clear ? "Repair time removed. Citizens now see that no time is set yet."
+        : `Saved — citizens now see: expected repair by ${formatEtaDate(d.issue.eta.expectedDate)}.`);
+      if (clear) { setEtaDate(""); setEtaNote(""); }
+    } catch (err: any) { setEtaError(err.message); } finally { setEtaBusy(false); }
   }
   async function meToo() {
     setBusy(true); setError("");
@@ -66,7 +85,7 @@ export default function IssueDetail({ params }: { params: { id: string } }) {
         <StatusBadge status={issue.status} />
         <BandBadge band={issue.priorityBand} score={issue.priorityScore} />
         {issue.isSample && <span className="badge bg-slate-200 text-slate-600" title="Seeded sample/simulated data">SAMPLE / SIMULATED</span>}
-        <SlaBadge issue={issue} /><VerdictBadge issue={issue} />
+        <SlaBadge issue={issue} /><EtaBadge issue={issue} /><VerdictBadge issue={issue} />
       </div>
       <dl className="card grid grid-cols-2 gap-x-4 gap-y-3 text-sm sm:grid-cols-3 lg:grid-cols-6">
         {[["Tracking code", issue.trackingCode], ["Category", c.en], ["Area", issue.areaName],
@@ -79,6 +98,7 @@ export default function IssueDetail({ params }: { params: { id: string } }) {
               <dd className={"mt-0.5 truncate font-semibold text-slate-700 " + (k === "Tracking code" ? "font-mono" : "")} title={v}>{v}</dd>
             </div>))}
       </dl>
+      <EtaPanel issue={issue} />
       <div className="grid gap-5 lg:grid-cols-2">
         <div className="space-y-5">
           {issue.photoData || issue.resolutionPhotoData
@@ -171,6 +191,58 @@ export default function IssueDetail({ params }: { params: { id: string } }) {
                     <button className="btn sm:col-span-2" disabled={busy} aria-busy={busy}
                       onClick={() => act("assign", assign)}>{busy && <span className="spinner" aria-hidden />}Assign to department / field team</button>
                   </div>)}
+                {!["resolved", "rejected"].includes(issue.status) && (() => {
+                  const guide = etaGuidance(issue.priorityBand, issue.createdAt, etaDate || null);
+                  const today = karachiToday();
+                  return (
+                  <div className="space-y-2 rounded-2xl border border-pulse-100 bg-pulse-50/60 p-3">
+                    <h3 className="font-bold">📅 Tell citizens when this will be fixed</h3>
+                    <p className="helper">{guide.text}</p>
+                    <div className="flex flex-wrap gap-1.5" role="group" aria-label="Quick repair-time choices">
+                      {ETA_QUICK_CHOICES.map((q) => {
+                        const d = addDays(today, q.days);
+                        return (
+                          <button key={q.label} type="button" aria-pressed={etaDate === d}
+                            onClick={() => setEtaDate(d)}
+                            className={"min-h-[40px] rounded-xl px-3 py-1.5 text-sm font-bold transition " +
+                              (etaDate === d ? "bg-pulse-600 text-white" : "bg-white text-pulse-800 ring-1 ring-pulse-200 hover:bg-pulse-100")}>
+                            {q.label}</button>);
+                      })}
+                    </div>
+                    <div className="grid gap-2 sm:grid-cols-2">
+                      <div>
+                        <label className="label" htmlFor="eta-date">Or choose a date</label>
+                        <input id="eta-date" type="date" className="input" value={etaDate}
+                          min={today} max={addDays(today, 90)}
+                          onChange={(e) => setEtaDate(e.target.value)} />
+                      </div>
+                      <div>
+                        <label className="label" htmlFor="eta-note">Note for citizens (optional)</label>
+                        <input id="eta-note" className="input" maxLength={300}
+                          placeholder="e.g. Waiting for material; crew booked"
+                          value={etaNote} onChange={(e) => setEtaNote(e.target.value)} />
+                      </div>
+                    </div>
+                    {etaDate && guide.exceedsSla && (
+                      <p className="text-sm font-semibold text-amber-700" role="alert">
+                        ⚠️ {formatEtaDate(etaDate)} is past the {issue.priorityBand} SLA target
+                        ({formatEtaDate(guide.slaDate)}). You can still commit this date — please
+                        add a note so citizens know why.</p>)}
+                    {etaError && <p className="error-box" role="alert">{etaError}</p>}
+                    {etaMsg && <p className="text-sm font-semibold text-pulse-700" role="status">{etaMsg}</p>}
+                    <div className="flex flex-wrap gap-2">
+                      <button className="btn" disabled={etaBusy || !etaDate} aria-busy={etaBusy}
+                        onClick={() => saveEta(false)}>
+                        {etaBusy && <span className="spinner" aria-hidden />}
+                        {issue.eta ? "Update repair time" : "Commit repair time"}</button>
+                      {issue.eta && (
+                        <button className="btn-danger" disabled={etaBusy}
+                          onClick={() => { if (window.confirm("Remove the committed repair time? Citizens will see that no time is set yet.")) saveEta(true); }}>
+                          Remove</button>)}
+                    </div>
+                    <p className="text-xs text-slate-500">Citizens see this date with a live countdown
+                      on the tracking page. Every change is recorded on the audit timeline.</p>
+                  </div>); })()}
               </div>)}
             {me?.role === "field" && !own && (
               <div className="space-y-3">

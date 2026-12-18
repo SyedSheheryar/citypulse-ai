@@ -72,7 +72,9 @@ point to a drainage card rising with its `Monsoon 50.5 → 68.5 (+18)` badge and
 line. Toggle it back **off** (exact original order returns). Open the top Critical
 issue → scroll to **⏳ What if we delay?** → point to the +30-day row (projected score,
 SLA breach, cost growth) and the assumptions toggle. Back to your pothole → **Verify**
-→ assign **Roads & Infrastructure** + field team → save.
+→ assign **Roads & Infrastructure** + field team → save → in **📅 Tell citizens when
+this will be fixed** click **2 days** → **Commit repair time** (one click; citizens
+then see the countdown on tracking).
 
 **Say:**
 > "Now the authority. Issues are ranked by that score, so the most dangerous fault is
@@ -82,7 +84,9 @@ SLA breach, cost growth) and the assumptions toggle. Back to your pothole → **
 > restores the exact order. On any issue I can ask: what if we delay? Seven, fourteen,
 > thirty days — projected priority, SLA breach date, repair-cost growth, every
 > assumption listed; AI explains it in English and Urdu, but the numbers are computed,
-> never invented. I verify the report — a human always confirms the AI — and assign it.
+> never invented. I verify the report — a human always confirms the AI — assign it, and
+> commit a repair date: fixed within two days. The citizen sees that promise counting
+> down, in English and Urdu, and if we miss it, it turns red — accountability built in.
 > Nobody can verify their own report; that's enforced on the server."
 
 ### 1:50–2:12 — Field team resolves with photo

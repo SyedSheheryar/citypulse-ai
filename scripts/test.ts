@@ -11,6 +11,7 @@ import { rankMonsoon, monsoonBoost, drainageAreas, monsoonReadiness } from "../l
 import { simulateDelay, offlineDelayExplanation } from "../lib/delay";
 import { rateLimit, resetRateLimits } from "../lib/ratelimit";
 import { slaInfo } from "../lib/sla";
+import { etaInfo, validateEtaDate, karachiToday, addDays, etaGuidance } from "../lib/eta";
 import { computeBriefingStats, offlineBriefing } from "../lib/briefing";
 import { computeHotspots } from "../lib/predict";
 
@@ -94,6 +95,36 @@ async function main() {
     slaInfo("High", new Date(slaNow.getTime() - 3 * 864e5), "assigned", slaNow).overdue === false);
   check("sla: resolved never overdue",
     slaInfo("Critical", new Date(slaNow.getTime() - 30 * 864e5), "resolved", slaNow).overdue === false);
+
+  // --- Authority repair-time commitment (ETA) ---
+  const etaNow = new Date("2026-12-18T10:00:00+05:00");
+  const etaToday = karachiToday(etaNow);
+  check("eta: karachi today + addDays", etaToday === "2026-12-18" && addDays(etaToday, 3) === "2026-12-21");
+  check("eta: future date on track with days left",
+    etaInfo({ expectedDate: "2026-12-21" }, "assigned", null, etaNow).state === "on_track" &&
+    etaInfo({ expectedDate: "2026-12-21" }, "assigned", null, etaNow).daysLeft === 3);
+  check("eta: today is due_today",
+    etaInfo({ expectedDate: etaToday }, "in_progress", null, etaNow).state === "due_today");
+  check("eta: past date overdue with days",
+    etaInfo({ expectedDate: "2026-12-15" }, "verified", null, etaNow).state === "overdue" &&
+    etaInfo({ expectedDate: "2026-12-15" }, "verified", null, etaNow).overdueDays === 3);
+  check("eta: no commitment is none",
+    etaInfo(null, "reported", null, etaNow).state === "none");
+  check("eta: resolved by promised date completed_on_time",
+    etaInfo({ expectedDate: "2026-12-20" }, "resolved",
+      new Date("2026-12-20T15:00:00+05:00"), etaNow).state === "completed_on_time");
+  check("eta: resolved after promise completed_late with days",
+    etaInfo({ expectedDate: "2026-12-20" }, "resolved",
+      new Date("2026-12-23T09:00:00+05:00"), etaNow).completedDaysLate === 3);
+  check("eta: validation allows today, rejects past / >90d / garbage",
+    validateEtaDate(etaToday, etaNow).ok &&
+    !validateEtaDate("2026-12-17", etaNow).ok &&
+    !validateEtaDate(addDays(etaToday, 91), etaNow).ok &&
+    !validateEtaDate("2026-02-31", etaNow).ok &&
+    !validateEtaDate("tomorrow", etaNow).ok);
+  check("eta: SLA guidance flags date past Critical 2d target",
+    etaGuidance("Critical", new Date("2026-12-18T09:00:00+05:00"), "2026-12-25", etaNow).exceedsSla === true &&
+    etaGuidance("Critical", new Date("2026-12-18T09:00:00+05:00"), "2026-12-20", etaNow).exceedsSla === false);
 
   const bStats = computeBriefingStats([
     { title: "Big pothole", trackingCode: "CP-AAAAA", status: "reported", priorityBand: "Critical",
@@ -381,6 +412,63 @@ async function main() {
       JSON.stringify(transAuth.data.stats).slice(0, 300));
     check("transparency: citizen gets no stats",
       (await req(citizen, "GET", "/api/ai-transparency")).data.stats === null);
+
+    // --- ETA commitment API ---
+    const etaDate1 = addDays(karachiToday(), 3);
+    check("eta: anonymous cannot set (401)",
+      (await req(null, "POST", `/api/issues/${reported.id}/eta`, { expectedDate: etaDate1 })).status === 401);
+    check("eta: citizen cannot set (403)",
+      (await req(citizen, "POST", `/api/issues/${reported.id}/eta`, { expectedDate: etaDate1 })).status === 403);
+    check("eta: field cannot set (403)",
+      (await req(field, "POST", `/api/issues/${reported.id}/eta`, { expectedDate: etaDate1 })).status === 403);
+    check("eta: past date rejected (400)",
+      (await req(authority, "POST", `/api/issues/${reported.id}/eta`,
+        { expectedDate: addDays(karachiToday(), -1) })).status === 400);
+    check("eta: date beyond 90 days rejected (400)",
+      (await req(authority, "POST", `/api/issues/${reported.id}/eta`,
+        { expectedDate: addDays(karachiToday(), 120) })).status === 400);
+    const etaSet = await req(authority, "POST", `/api/issues/${reported.id}/eta`,
+      { expectedDate: etaDate1, note: "Crew booked; waiting for material." });
+    check("eta: authority sets commitment, payload + timeline carry it",
+      etaSet.status === 200 && etaSet.data.issue.eta?.expectedDate === etaDate1 &&
+      etaSet.data.issue.eta.note.includes("Crew booked") &&
+      etaSet.data.issue.etaInfo.state === "on_track" &&
+      etaSet.data.issue.etaInfo.daysLeft === 3 &&
+      etaSet.data.issue.events.some((e: any) => String(e.note || "").includes("committed to fix by")),
+      JSON.stringify(etaSet.data.issue?.eta));
+    const etaTrack = await req(null, "GET", "/api/track/" + reported.trackingCode);
+    check("eta: citizen track response includes commitment + countdown",
+      etaTrack.data.issue?.eta?.expectedDate === etaDate1 &&
+      etaTrack.data.issue?.etaInfo?.state === "on_track");
+    const etaList = (await req(null, "GET", "/api/issues?status=reported")).data.issues
+      .find((i: any) => i.id === reported.id);
+    check("eta: issue list includes commitment (batched)", etaList?.eta?.expectedDate === etaDate1);
+    const etaDate2 = addDays(karachiToday(), 0);
+    const etaUpd = await req(authority, "POST", `/api/issues/${reported.id}/eta`,
+      { expectedDate: etaDate2 });
+    check("eta: update to today shows due_today, history kept",
+      etaUpd.data.issue.eta?.expectedDate === etaDate2 &&
+      etaUpd.data.issue.etaInfo.state === "due_today" &&
+      etaUpd.data.issue.events.filter((e: any) =>
+        String(e.note || "").includes("fix by")).length >= 2);
+    const etaStats = await req(null, "GET", "/api/stats");
+    check("eta: stats count commitments, none overdue for due-today",
+      etaStats.data.etaCommitted >= 1 && etaStats.data.etaDueToday >= 1 &&
+      typeof etaStats.data.etaOverdue === "number");
+    check("eta: own report forbidden (403)",
+      (await req(authority, "POST", `/api/issues/${ownReport.data.issue.id}/eta`,
+        { expectedDate: etaDate1 })).status === 403);
+    check("eta: resolved issue 409",
+      (await req(authority, "POST", `/api/issues/${id}/eta`, { expectedDate: etaDate1 })).status === 409);
+    const etaClear = await req(authority, "POST", `/api/issues/${reported.id}/eta`, { clear: true });
+    check("eta: clear removes commitment, state back to none",
+      etaClear.status === 200 && etaClear.data.issue.eta === null &&
+      etaClear.data.issue.etaInfo.state === "none");
+    check("eta: clearing with nothing set 400",
+      (await req(authority, "POST", `/api/issues/${reported.id}/eta`, { clear: true })).status === 400);
+    const transAfterEta = await req(authority, "GET", "/api/ai-transparency");
+    check("eta: commitments do not inflate AI-call stats",
+      !transAfterEta.data.stats.byKind.eta_commitment);
   } finally {
     server.kill("SIGTERM");
   }

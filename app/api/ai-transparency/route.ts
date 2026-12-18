@@ -14,8 +14,11 @@ export async function GET() {
       note: "Live AI-call statistics are visible to the city authority after login. " +
         "The prompt-engineering design on this page is public." });
 
+  // eta_commitment rows are authority promises stored in AiLog for want of a
+  // schema change — they are not AI calls and must not inflate AI stats.
   const grouped = await prisma.aiLog.groupBy({
-    by: ["kind", "status"], _count: { _all: true } });
+    by: ["kind", "status"], _count: { _all: true },
+    where: { kind: { not: "eta_commitment" } } });
   const byKind: Record<string, { total: number; ok: number; fallback: number }> = {};
   let total = 0, ok = 0;
   for (const g of grouped) {
