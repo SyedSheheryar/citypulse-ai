@@ -70,12 +70,18 @@ export function IssueCard({ issue, monsoon }: { issue: any; monsoon?: any }) {
     </Link>
   );
 }
+const LEVEL_WORDS = ["", "very low", "low", "moderate", "high", "very high"];
+function levelNote(level: any) {
+  const n = Math.round(Number(level));
+  return n >= 1 && n <= 5 ? `${n}/5 · ${LEVEL_WORDS[n]}` : null;
+}
 export function ScoreBreakdown({ issue }: { issue: any }) {
   const b = issue.scoreBreakdown || {};
   const rows = [
-    ["AI / assessed severity", b.severity, 35], ["Safety risk", b.safety, 25],
-    ["Location importance", b.location, 15], ["Citizen report count", b.reports, 15],
-    ["Age unresolved", b.age, 10],
+    ["AI / assessed severity", b.severity, 35, levelNote(issue.severity)],
+    ["Safety risk", b.safety, 25, levelNote(issue.safetyRisk)],
+    ["Location importance", b.location, 15, null], ["Citizen report count", b.reports, 15, null],
+    ["Age unresolved", b.age, 10, null],
   ] as const;
   return (
     <div>
@@ -84,15 +90,16 @@ export function ScoreBreakdown({ issue }: { issue: any }) {
         <BandBadge band={issue.priorityBand} score={issue.priorityScore} />
       </div>
       <div className="mt-2 space-y-1.5">
-        {rows.map(([label, val, max]) => (
+        {rows.map(([label, val, max, note]) => (
           <div key={label} className="flex items-center gap-2 text-sm">
-            <span className="w-32 shrink-0 text-slate-600 sm:w-40">{label}</span>
+            <span className="w-32 shrink-0 text-slate-600 sm:w-40">{label}
+              {note && <span className="block text-xs font-semibold text-slate-500">{note}</span>}</span>
             <div className="h-2 flex-1 overflow-hidden rounded-full bg-[#eee7db]" role="progressbar"
               aria-label={label} aria-valuemin={0} aria-valuemax={max} aria-valuenow={val || 0}>
               <div className="h-full rounded-full transition-[width] duration-500" style={{ width: `${((val || 0) / max) * 100}%`,
                 background: bandColor(issue.priorityBand) }} />
             </div>
-            <span className="w-16 shrink-0 whitespace-nowrap text-right font-mono text-xs tabular-nums">{val ?? 0} / {max}</span>
+            <span className="w-20 shrink-0 whitespace-nowrap text-right font-mono text-xs tabular-nums">{val ?? 0} pts / {max}</span>
           </div>))}
       </div>
       <p className="mt-2 text-xs text-slate-500">Explainable formula: severity 35 + safety 25 +
