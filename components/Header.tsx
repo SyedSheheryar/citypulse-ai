@@ -25,7 +25,8 @@ export default function Header() {
     <header className="sticky top-0 z-40 bg-pulse-900 text-white shadow">
       <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3">
         <Link href="/" aria-label="CITYPULSE AI — home" className="flex shrink-0 items-center gap-2 font-extrabold text-lg tracking-tight">
-          <span className="grid h-9 w-9 place-items-center rounded-xl bg-pulse-500 text-xl">🏙️</span>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/logo-mark.svg" alt="" width={38} height={38} className="h-[38px] w-[38px] shrink-0" />
           CITYPULSE <span className="text-amber2">AI</span>
         </Link>
         <span className="hidden text-xs text-pulse-200 md:inline">Smart City &amp; Infrastructure Management · Sahiwal</span>

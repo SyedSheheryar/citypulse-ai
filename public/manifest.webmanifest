@@ -1,0 +1,14 @@
+{
+  "name": "CITYPULSE AI — Smart City & Infrastructure Management",
+  "short_name": "CITYPULSE AI",
+  "description": "Citizens report civic faults with a photo; AI classifies severity, an explainable priority engine ranks repairs, and the city authority assigns and resolves them.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#0b2e2b",
+  "theme_color": "#0b2e2b",
+  "icons": [
+    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

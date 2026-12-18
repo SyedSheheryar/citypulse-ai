@@ -1,3 +1,7 @@
+<p align="center"><img src="public/logo.svg" alt="CITYPULSE AI — Smart City Infrastructure" width="420"></p>
+
+> **Brand:** a map pin (every fault has a place) carrying an amber pulse line (the city's live civic health), in the app's teal/amber identity. Assets live in `public/` (`logo.svg`, `logo-dark.svg`, `logo-mark.svg`, favicons, PWA icons).
+
 # CITYPULSE AI — AI-Powered Smart City & Infrastructure Management
 
 **DATUM Society GenAI Mastermind, CUI Sahiwal — Problem Set 01**

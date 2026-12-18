@@ -21,9 +21,11 @@ export default function Login() {
   }
   return (
     <div className="mx-auto max-w-md space-y-4">
-      <div>
+      <div className="text-center">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src="/logo.svg" alt="CITYPULSE AI — Smart City Infrastructure" width={252} height={54} className="mx-auto mb-3 h-[54px] w-auto" />
         <h1 className="page-title">Log in</h1>
-        <p className="page-sub">Citizens can report and track without an account. Authority and field-team members log in here to verify, assign and resolve repairs.</p>
+        <p className="page-sub mx-auto">Citizens can report and track without an account. Authority and field-team members log in here to verify, assign and resolve repairs.</p>
       </div>
       <form onSubmit={submit} className="card space-y-4">
         <div><label className="label" htmlFor="login-email">Email</label>
