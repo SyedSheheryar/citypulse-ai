@@ -60,15 +60,15 @@ export default function Transparency() {
   return (
     <div className="space-y-5">
       <div>
-        <h1 className="page-title">🤖 How our AI decides</h1>
+        <h1 className="page-title">How our AI decides</h1>
         <p className="page-sub">CITYPULSE AI transparency &amp; prompt-engineering panel.
           Every AI feature below shows its inputs, its strict output schema, its guardrails
           and its honest fallback — so citizens, officers and evaluators can see exactly
           where the model helps and where a human decides.</p>
       </div>
 
-      <section className="card space-y-2 border-l-4 border-l-pulse-500">
-        <h2 className="font-extrabold">Model chain (server-side only)</h2>
+      <section className="card space-y-2">
+        <h2 className="section-title">Model chain (server-side only)</h2>
         <p className="text-sm leading-relaxed">
           {(data?.modelChain || ["gemini-3.5-flash-lite", "gemini-flash-latest", "gemini-2.5-flash"]).join("  →  ")}
           {" "}· 20-second timeout per attempt · temperature 0.2 · API key never leaves the server.
@@ -78,11 +78,11 @@ export default function Transparency() {
         {stats ? (
           <div className="space-y-2">
             <div className="flex flex-wrap gap-2 text-sm">
-              <span className="badge bg-pulse-100 font-semibold text-pulse-800">AI calls logged: {stats.totalCalls}</span>
-              <span className="badge bg-pulse-100 font-semibold text-pulse-800">Successful: {stats.okCalls}</span>
+              <span className="badge bg-pulse-50 font-semibold text-pulse-800 ring-1 ring-pulse-100">AI calls logged: {stats.totalCalls}</span>
+              <span className="badge bg-pulse-50 font-semibold text-pulse-800 ring-1 ring-pulse-100">Successful: {stats.okCalls}</span>
               <span className="badge bg-amber-100 font-semibold text-amber-800">Honest fallbacks: {stats.fallbackCalls} ({stats.fallbackRatePct}%)</span>
               {stats.avgLatencyMs !== null &&
-                <span className="badge bg-pulse-100 font-semibold text-pulse-800">Avg latency: {stats.avgLatencyMs} ms</span>}
+                <span className="badge bg-pulse-50 font-semibold text-pulse-800 ring-1 ring-pulse-100">Avg latency: {stats.avgLatencyMs} ms</span>}
             </div>
             <ul className="text-sm text-slate-600">
               {Object.entries(stats.byKind).map(([kind, v]: any) => (
@@ -94,7 +94,7 @@ export default function Transparency() {
         ) : (
           <p className="text-sm text-slate-600">{data?.note ||
             "Live AI-call statistics are visible to the city authority after login."}{" "}
-            <Link href="/login" className="font-bold text-pulse-700 hover:underline">Log in as authority</Link></p>
+            <Link href="/login" className="inline-flex min-h-[44px] items-center font-bold text-pulse-700 hover:underline">Log in as authority</Link></p>
         )}
       </section>
 
@@ -103,7 +103,7 @@ export default function Transparency() {
         <div className="grid gap-3 lg:grid-cols-2">
           {CALLS.map((c) => (
             <article key={c.name} className="card space-y-2">
-              <h3 className="font-extrabold"><span aria-hidden>{c.icon}</span> {c.name}</h3>
+              <h3 className="text-base font-bold text-pulse-900">{c.name}</h3>
               <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">{c.where}</p>
               <p className="text-sm"><b>Input:</b> {c.input}</p>
               <p className="text-sm"><b>Structured output:</b> {c.output}</p>
@@ -114,7 +114,7 @@ export default function Transparency() {
       </section>
 
       <section className="card space-y-3">
-        <h2 className="font-extrabold">Responsible-AI principles</h2>
+        <h2 className="section-title">Responsible-AI principles</h2>
         <dl className="grid gap-3 sm:grid-cols-2">
           {PRINCIPLES.map(([title, body]) => (
             <div key={title}>

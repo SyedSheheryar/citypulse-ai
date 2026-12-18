@@ -85,16 +85,16 @@ export default function MapView({ pins, height = 380, pick, onPick, center, heat
 
   return (
     <div className="relative">
-      <div ref={ref} style={{ height }} role="img" aria-label={onPick ? "Map of Sahiwal — tap to drop the report pin" : `Map of Sahiwal with ${pins.length} issue pin${pins.length === 1 ? "" : "s"}`} className="w-full overflow-hidden rounded-2xl border border-pulse-100 bg-pulse-100 shadow-[0_1px_3px_rgba(11,46,43,0.06)]" />
+      <div ref={ref} style={{ height }} role="img" aria-label={onPick ? "Map of Sahiwal — tap to drop the report pin" : `Map of Sahiwal with ${pins.length} issue pin${pins.length === 1 ? "" : "s"}`} className="w-full overflow-hidden rounded-2xl border border-line bg-pulse-50 shadow-calm" />
       {heatToggle && (
         <button type="button" onClick={() => setHeat((h) => !h)} aria-pressed={heat}
           aria-label={heat ? "Turn heatmap off" : "Turn heatmap on — shows where faults concentrate"}
-          className={"absolute right-3 top-3 z-[500] min-h-[36px] rounded-full px-3 py-1.5 text-xs font-bold shadow transition " +
-            (heat ? "bg-red-600 text-white" : "bg-white text-pulse-800 hover:bg-pulse-50")}>
-          🔥 Heatmap {heat ? "on" : "off"}
+          className={"absolute right-3 top-3 z-[500] min-h-[44px] rounded-full px-3.5 py-2 text-[13px] font-bold shadow-calm ring-1 transition " +
+            (heat ? "bg-pulse-900 text-white ring-pulse-900" : "bg-white text-pulse-800 ring-line hover:bg-pulse-50")}>
+          Heatmap {heat ? "on" : "off"}
         </button>)}
       {heatToggle && heat && (
-        <p className="absolute bottom-3 left-3 z-[500] rounded-full bg-white/95 px-3 py-1.5 text-[11px] font-semibold text-slate-600 shadow">
+        <p className="absolute bottom-3 left-3 z-[500] rounded-full bg-white/95 px-3 py-1.5 text-[11px] font-semibold text-slate-600 shadow-calm ring-1 ring-line">
           Glow = priority concentration (red highest)
         </p>)}
     </div>);

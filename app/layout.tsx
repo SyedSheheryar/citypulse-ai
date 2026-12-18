@@ -22,8 +22,8 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html lang="en"><body>
       <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:left-3 focus:top-3 focus:z-50 focus:rounded-lg focus:bg-amber2 focus:px-3 focus:py-2 focus:font-bold focus:text-pulse-900">Skip to main content</a>
       <Header />
-      <main id="main" className="mx-auto max-w-6xl px-4 py-6 pb-28 sm:py-8 sm:pb-8">{children}</main>
-      <footer className="mx-auto max-w-6xl border-t border-pulse-100 px-4 pb-28 pt-5 text-center text-xs leading-relaxed text-slate-500 sm:pb-10">
+      <main id="main" className="mx-auto max-w-6xl px-4 py-6 pb-32 sm:px-6 sm:py-8 md:pb-10">{children}</main>
+      <footer className="mx-auto max-w-6xl border-t border-line px-4 pb-32 pt-6 text-center text-[13px] leading-relaxed text-slate-500 sm:px-6 md:pb-10">
         <span className="mb-2 flex items-center justify-center gap-2 font-extrabold text-pulse-900">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src="/logo-mark.svg" alt="" width={26} height={26} className="h-[26px] w-[26px]" />
@@ -32,9 +32,11 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         CITYPULSE AI — demonstration system built for the DATUM Society GenAI Mastermind
         (Problem Set 01), CUI Sahiwal. Seeded issues are sample/simulated data and are labelled
         SAMPLE. This is not an official municipal portal.
-        <span className="mt-2 block">
-          <a href="/transparency" className="font-bold text-pulse-700 hover:underline">🤖 How our AI decides — transparency &amp; prompt engineering</a>
-        </span>
+        <nav aria-label="Footer" className="mt-3 flex flex-wrap items-center justify-center gap-x-5 gap-y-1 font-semibold">
+          <a href="/field" className="inline-flex min-h-[44px] items-center text-pulse-700 hover:underline">Field Team</a>
+          <a href="/transparency" className="inline-flex min-h-[44px] items-center text-pulse-700 hover:underline">How our AI decides — transparency &amp; prompt engineering</a>
+          <a href="/insights" className="inline-flex min-h-[44px] items-center text-pulse-700 hover:underline">Predictive insights</a>
+        </nav>
       </footer>
     </body></html>
   );

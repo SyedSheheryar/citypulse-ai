@@ -63,8 +63,8 @@ export default function Report() {
     const i = result.issue;
     return (
       <div className="mx-auto max-w-2xl space-y-4" dir={lang === "ur" ? "rtl" : "ltr"}>
-        <div className="card space-y-3 border-pulse-300 bg-pulse-50">
-          <h1 className="text-2xl font-extrabold">{result.merged
+        <div className="card space-y-3">
+          <h1 className="page-title">{result.merged
             ? "✅ Thanks — your report was merged with an existing issue nearby"
             : "✅ Report submitted"}</h1>
           {result.merged && <p className="text-sm text-slate-600">Another citizen already reported the same
@@ -72,7 +72,7 @@ export default function Report() {
           <div className="flex flex-wrap items-center gap-2">
             <span className="font-semibold">Tracking code:</span>
             <span className="rounded-lg bg-pulse-900 px-3 py-1 font-mono text-lg font-bold tracking-wide text-white">{i.trackingCode}</span>
-            <button type="button" className="btn-ghost !min-h-[36px] px-3 py-1 text-sm"
+            <button type="button" className="btn-ghost px-3 py-1 text-sm"
               onClick={async () => { try { await navigator.clipboard.writeText(i.trackingCode); setCopied(true); } catch {} }}>
               {copied ? "✓ Copied" : "Copy code"}</button>
           </div>
@@ -82,7 +82,7 @@ export default function Report() {
           <AiStatusLabel issue={i} />
           {i.aiEvidence && <p className="text-sm text-slate-600"><b>AI evidence:</b> {i.aiEvidence}</p>}
           <div className="flex flex-wrap gap-3">
-            <Link href={`/track?code=${i.trackingCode}`} className="btn">Track this issue</Link>
+            <Link href={`/track?code=${i.trackingCode}`} className="btn-amber">Track this issue</Link>
             <Link href={`/issues/${i.id}`} className="btn-ghost">View full detail</Link>
             <button className="btn-ghost" onClick={() => { setResult(null); setPhoto(""); setPin(null);
               setForm((f) => ({ ...f, title: "", description: "" })); }}>Report another</button>
@@ -95,18 +95,34 @@ export default function Report() {
     <div className="mx-auto max-w-3xl space-y-4" dir={lang === "ur" ? "rtl" : "ltr"}>
       <div className="flex items-center justify-between">
         <h1 className="page-title">{t.title}</h1>
-        <div dir="ltr" role="group" aria-label="Language / زبان" className="flex shrink-0 overflow-hidden rounded-xl border border-pulse-200 text-sm font-bold">
-          <button type="button" aria-pressed={lang === "en"} onClick={() => setLang("en")} className={"min-h-[40px] px-3 py-1.5 transition " + (lang === "en" ? "bg-pulse-600 text-white" : "bg-white hover:bg-pulse-50")}>English</button>
-          <button type="button" aria-pressed={lang === "ur"} onClick={() => setLang("ur")} className={"min-h-[40px] px-3 py-1.5 transition " + (lang === "ur" ? "bg-pulse-600 text-white" : "bg-white hover:bg-pulse-50")}>اردو</button>
+        <div dir="ltr" role="group" aria-label="Language / زبان" className="flex shrink-0 overflow-hidden rounded-xl border border-line bg-white text-sm font-bold shadow-calm">
+          <button type="button" aria-pressed={lang === "en"} onClick={() => setLang("en")} className={"min-h-[44px] px-3.5 py-2 transition " + (lang === "en" ? "bg-pulse-900 text-white" : "bg-white text-slate-600 hover:bg-pulse-50")}>English</button>
+          <button type="button" aria-pressed={lang === "ur"} onClick={() => setLang("ur")} className={"min-h-[44px] px-3.5 py-2 transition " + (lang === "ur" ? "bg-pulse-900 text-white" : "bg-white text-slate-600 hover:bg-pulse-50")}>اردو</button>
         </div>
       </div>
       <p className="page-sub">{t.sub}</p>
-      <form onSubmit={submit} className="card space-y-4">
+      <form onSubmit={submit} className="card space-y-5">
+        <ol className="flex items-center gap-2" aria-label={lang === "ur" ? "پیش رفت" : "Report progress"}>
+          {[[lang === "ur" ? "تصویر" : "Photo", !!photo],
+            [lang === "ur" ? "مقام" : "Location", !!pin],
+            [lang === "ur" ? "تفصیل" : "Details", !!form.title.trim()]].map(([label, done], idx) => (
+            <li key={label as string} className="flex flex-1 items-center gap-2" aria-current={idx === 0 && !photo || idx === 1 && photo && !pin || idx === 2 && photo && !!pin ? "step" : undefined}>
+              <span aria-hidden className={"grid h-7 w-7 shrink-0 place-items-center rounded-full text-[13px] font-extrabold " +
+                (done ? "bg-pulse-900 text-white" : "bg-[#f0ece3] text-slate-500")}>{done ? "✓" : idx + 1}</span>
+              <span className={"text-[13px] font-bold " + (done ? "text-pulse-900" : "text-slate-500")}>{label as string}</span>
+              {idx < 2 && <span aria-hidden className={"h-px flex-1 " + (done ? "bg-pulse-600" : "bg-line")} />}
+            </li>))}
+        </ol>
+        <div className="step-head pt-1">
+          <span aria-hidden className="step-num">1</span>
+          <div><h2 className="section-title">{lang === "ur" ? "تصویر" : "Photo"}</h2>
+          <p className="helper !mt-0">{lang === "ur" ? "اے آئی اس تصویر سے خرابی پہچانے گی۔" : "AI reads the fault from this photo."}</p></div>
+        </div>
         <div>
           <label className="label" htmlFor="report-photo">{t.photo} <span aria-hidden className="text-red-600">*</span></label>
           <label htmlFor="report-photo"
-            className={"flex cursor-pointer flex-col items-center justify-center gap-1 rounded-2xl border-2 border-dashed px-4 py-5 text-center transition hover:border-pulse-400 hover:bg-pulse-50 " +
-              (photo ? "border-pulse-400 bg-pulse-50" : "border-pulse-200 bg-white")}>
+            className={"flex cursor-pointer flex-col items-center justify-center gap-1 rounded-2xl border-2 border-dashed px-4 py-6 text-center transition hover:border-pulse-400 hover:bg-pulse-50 " +
+              (photo ? "border-pulse-600 bg-pulse-50" : "border-[#d8d2c6] bg-[#fbf9f5]")}>
             <span aria-hidden className="text-3xl">{photo ? "✅" : "📸"}</span>
             <span className="font-semibold text-pulse-800">{photo ? (lang === "ur" ? "تصویر منتخب ہے — بدلنے کے لیے کلک کریں" : "Photo selected — tap to change") : (lang === "ur" ? "تصویر لینے یا منتخب کرنے کے لیے کلک کریں" : "Tap to take or choose a photo")}</span>
             <span className="text-xs text-slate-500">{t.photoHint}</span>
@@ -115,33 +131,25 @@ export default function Report() {
             onChange={onPhoto} className="sr-only" aria-required="true" />
           {photo && (
             <div className="relative mt-2">
-              <img src={photo} alt="Evidence preview" className="max-h-56 w-full rounded-xl border border-pulse-100 object-cover" />
+              <img src={photo} alt="Evidence preview" className="max-h-56 w-full rounded-2xl border border-line object-cover" />
               <button type="button" onClick={() => setPhoto("")}
-                className="absolute right-2 top-2 rounded-full bg-black/65 px-3 py-1.5 text-xs font-bold text-white transition hover:bg-black/80">
+                className="absolute right-2 top-2 inline-flex min-h-[44px] items-center rounded-full bg-black/65 px-3.5 py-1.5 text-xs font-bold text-white transition hover:bg-black/80">
                 ✕ {lang === "ur" ? "ہٹائیں" : "Remove"}</button>
             </div>)}
         </div>
-        <div>
-          <span className="label" id="report-category-label">{t.category} <span aria-hidden className="text-red-600">*</span></span>
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3" role="group" aria-labelledby="report-category-label">
-            {CATEGORIES.map((c) => (
-              <button type="button" key={c.id} aria-pressed={form.category === c.id} onClick={() => setForm({ ...form, category: c.id })}
-                className={"min-h-[48px] rounded-xl border px-3 py-2.5 text-left text-sm font-semibold transition " +
-                  (form.category === c.id ? "border-pulse-600 bg-pulse-100 text-pulse-800 ring-1 ring-pulse-500" : "border-slate-300 bg-white hover:border-pulse-300 hover:bg-pulse-50")}>
-                <span aria-hidden>{c.icon}</span> {lang === "ur" ? c.ur : c.en}{form.category === c.id ? " ✓" : ""}</button>))}
-          </div>
+        <div className="step-head pt-1">
+          <span aria-hidden className="step-num">2</span>
+          <div><h2 className="section-title">{lang === "ur" ? "مقام" : "Location"}</h2>
+          <p className="helper !mt-0">{lang === "ur" ? "علاقہ منتخب کریں، پھر پن لگائیں یا GPS استعمال کریں۔" : "Pick the area, then drop the pin or use GPS."}</p></div>
         </div>
-        <div className="grid gap-4 sm:grid-cols-2">
-          <div><label className="label" htmlFor="report-area">{t.area} <span aria-hidden className="text-red-600">*</span></label>
+        <div>
+          <label className="label" htmlFor="report-area">{t.area} <span aria-hidden className="text-red-600">*</span></label>
             <select id="report-area" className="input" value={form.areaId}
               onChange={(e) => { const a = areas.find((x) => x.id === e.target.value);
                 setForm({ ...form, areaId: e.target.value });
                 if (a && !pin) setPin({ lat: a.lat, lng: a.lng }); }}>
               {areas.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
-            </select></div>
-          <div><label className="label" htmlFor="report-name">{t.name}</label>
-            <input id="report-name" className="input" autoComplete="name" value={form.reporterName}
-              onChange={(e) => setForm({ ...form, reporterName: e.target.value })} /></div>
+            </select>
         </div>
         <div>
           <span className="label">{t.pin} <span aria-hidden className="text-red-600">*</span></span>
@@ -156,14 +164,32 @@ export default function Report() {
               : <span className="text-sm font-semibold text-amber-700">{lang === "ur" ? "ابھی پن نہیں لگا" : "No pin yet — tap the map or use GPS"}</span>}
           </div>
         </div>
+        <div className="step-head pt-1">
+          <span aria-hidden className="step-num">3</span>
+          <div><h2 className="section-title">{lang === "ur" ? "تفصیل" : "Details"}</h2>
+          <p className="helper !mt-0">{lang === "ur" ? "قسم، مختصر عنوان، اور جو بھی مددگار ہو۔" : "Category, a short title, anything else that helps."}</p></div>
+        </div>
+        <div>
+          <span className="label" id="report-category-label">{t.category} <span aria-hidden className="text-red-600">*</span></span>
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3" role="group" aria-labelledby="report-category-label">
+            {CATEGORIES.map((c) => (
+              <button type="button" key={c.id} aria-pressed={form.category === c.id} onClick={() => setForm({ ...form, category: c.id })}
+                className={"min-h-[48px] rounded-xl border px-3 py-2.5 text-start text-sm font-semibold transition " +
+                  (form.category === c.id ? "border-pulse-900 bg-pulse-900 text-white" : "border-line bg-white text-slate-700 hover:border-pulse-300 hover:bg-pulse-50")}>
+                <span aria-hidden>{c.icon}</span> {lang === "ur" ? c.ur : c.en}{form.category === c.id ? " ✓" : ""}</button>))}
+          </div>
+        </div>
         <div><label className="label" htmlFor="report-title">{t.issueTitle} <span aria-hidden className="text-red-600">*</span></label>
           <input id="report-title" className="input" placeholder={t.titlePh} value={form.title} required aria-required="true" maxLength={120}
             onChange={(e) => setForm({ ...form, title: e.target.value })} /></div>
         <div><label className="label" htmlFor="report-desc">{t.desc}</label>
           <textarea id="report-desc" className="input" rows={3} placeholder={t.descPh} value={form.description} maxLength={1000}
             onChange={(e) => setForm({ ...form, description: e.target.value })} /></div>
+        <div><label className="label" htmlFor="report-name">{t.name}</label>
+            <input id="report-name" className="input" autoComplete="name" value={form.reporterName}
+              onChange={(e) => setForm({ ...form, reporterName: e.target.value })} /></div>
         {error && <p className="error-box" role="alert">{error}</p>}
-        <button className="btn w-full text-lg" disabled={busy} aria-busy={busy}>{busy && <span className="spinner" aria-hidden />}{busy ? t.analysing : t.submit}</button>
+        <button className="btn-amber w-full text-base" disabled={busy} aria-busy={busy}>{busy && <span className="spinner" aria-hidden />}{busy ? t.analysing : t.submit}</button>
         <p className="helper text-center"><span aria-hidden className="text-red-600">*</span> {lang === "ur" ? "ضروری خانے" : "Required fields"}</p>
       </form>
     </div>

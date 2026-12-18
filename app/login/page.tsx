@@ -20,7 +20,7 @@ export default function Login() {
     } catch (err: any) { setError(err.message); } finally { setBusy(false); }
   }
   return (
-    <div className="mx-auto max-w-md space-y-4">
+    <div className="mx-auto max-w-md space-y-4 pt-2 sm:pt-6">
       <div className="text-center">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src="/logo.svg" alt="CITYPULSE AI — Smart City Infrastructure" width={252} height={54} className="mx-auto mb-3 h-[54px] w-auto" />
@@ -33,15 +33,15 @@ export default function Login() {
         <div><label className="label" htmlFor="login-password">Password</label>
           <input id="login-password" className="input" type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} required /></div>
         {error && <p className="error-box" role="alert">{error}</p>}
-        <button className="btn w-full" disabled={busy} aria-busy={busy}>
+        <button className="btn-amber w-full" disabled={busy} aria-busy={busy}>
           {busy && <span className="spinner" aria-hidden />}{busy ? "Logging in…" : "Log in"}</button>
       </form>
       <div className="card space-y-2">
-        <h2 className="font-bold">Demo accounts</h2>
+        <h2 className="section-title">Demo accounts</h2>
         <p className="text-sm text-slate-500">For evaluation only. Password for all: <span className="font-mono font-bold">demo1234</span></p>
         {DEMO.map(([label, em]) => (
           <button key={em} onClick={() => submit(undefined, em)} disabled={busy} aria-label={`Log in as demo ${label}, ${em}`}
-            className="btn-ghost w-full justify-between"><span>{label}</span><span className="font-mono text-xs">{em}</span></button>))}
+            className="btn-ghost w-full justify-between !text-slate-700"><span>{label}</span><span className="font-mono text-xs">{em}</span></button>))}
       </div>
     </div>
   );

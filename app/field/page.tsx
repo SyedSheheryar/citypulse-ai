@@ -16,12 +16,12 @@ export default function Field() {
       setUnassigned(all.issues.filter((i: any) =>
         ["assigned","in_progress"].includes(i.status) && !i.assignedToId));
     } }); }, []);
-  if (me === undefined) return <div className="space-y-4"><div className="h-8 w-64 animate-pulse rounded-xl bg-pulse-100" /><CardSkeletons /></div>;
+  if (me === undefined) return <div className="space-y-4"><div className="h-8 w-64 animate-pulse rounded-xl bg-[#ece7dc]" /><CardSkeletons /></div>;
   if (!me || me.role !== "field") return (
     <div className="card mx-auto max-w-lg space-y-3 text-center">
-      <h1 className="text-xl font-extrabold">Field Team Tasks</h1>
+      <h1 className="page-title">Field Team Tasks</h1>
       <p className="text-slate-600">Log in with a field-team demo account to see assigned repair tasks, update status and upload resolution photos.</p>
-      <Link href="/login" className="btn">Log in as field team</Link>
+      <Link href="/login" className="btn-amber">Log in as field team</Link>
     </div>);
   const active = mine.filter((i) => ["assigned","in_progress"].includes(i.status));
   const done = mine.filter((i) => i.status === "resolved");
@@ -33,31 +33,31 @@ export default function Field() {
       <div>
         <h1 className="page-title">Field Team Tasks</h1>
         <p className="page-sub">Signed in as <b>{me.name}</b>. Start an assigned repair, then mark it resolved with an after photo for AI verification.</p>
-        <div className="mt-3 flex flex-wrap gap-2 text-sm font-semibold">
-          <span className="badge bg-pulse-100 text-pulse-800">{active.length} active</span>
-          <span className="badge bg-amber-100 text-amber-800">{unassigned.length} awaiting a team member</span>
-          <span className="badge bg-green-100 text-green-800">{done.length} resolved by me</span>
-        </div>
+        <dl className="mt-4 grid max-w-xl grid-cols-3 gap-3" aria-label="Task counts">
+          <div className="stat-card"><dd className="stat-num">{active.length}</dd><dt className="stat-label">Active tasks</dt></div>
+          <div className="stat-card"><dd className="stat-num">{unassigned.length}</dd><dt className="stat-label">Awaiting a member</dt></div>
+          <div className="stat-card"><dd className="stat-num">{done.length}</dd><dt className="stat-label">Resolved by me</dt></div>
+        </dl>
       </div>
       <MapView pins={pins} height={320} heatToggle />
       <section className="space-y-3">
-        <h2 className="section-title">My active tasks <span className="text-pulse-600">({active.length})</span></h2>
+        <h2 className="section-title">My active tasks <span className="tabular-nums text-slate-400">({active.length})</span></h2>
         <div className="grid gap-3 sm:grid-cols-2">{active.map((i) => <IssueCard key={i.id} issue={i} />)}</div>
         {!active.length && (
           <div className="empty-state">
-            <p className="font-semibold text-slate-700">No active tasks assigned to you right now 🎉</p>
+            <p className="font-semibold text-slate-700">No active tasks assigned to you right now</p>
             <p className="mt-1 text-sm">New assignments from the authority will appear here and on the map above.</p>
           </div>)}
       </section>
       {unassigned.length > 0 && (
         <section className="space-y-3">
-          <h2 className="section-title">Awaiting a team member <span className="text-pulse-600">({unassigned.length})</span></h2>
+          <h2 className="section-title">Awaiting a team member <span className="tabular-nums text-slate-400">({unassigned.length})</span></h2>
           <p className="helper">Assigned to a department, not yet to a person. Open one to see its location and priority.</p>
           <div className="grid gap-3 sm:grid-cols-2">{unassigned.map((i) => <IssueCard key={i.id} issue={i} />)}</div>
         </section>)}
       {done.length > 0 && (
         <section className="space-y-3">
-          <h2 className="section-title">Resolved by me <span className="text-pulse-600">({done.length})</span></h2>
+          <h2 className="section-title">Resolved by me <span className="tabular-nums text-slate-400">({done.length})</span></h2>
           <div className="grid gap-3 sm:grid-cols-2">{done.map((i) => <IssueCard key={i.id} issue={i} />)}</div>
         </section>)}
       <p className="text-sm text-slate-500">Open a task to start work, then mark it resolved with a resolution photo — AI compares it with the original evidence photo and records a verification verdict for the authority. The citizen sees every update on the tracking timeline.</p>

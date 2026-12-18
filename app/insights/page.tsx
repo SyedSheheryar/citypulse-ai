@@ -26,7 +26,7 @@ export default function Insights() {
     try { setAiSummary(await api("/api/insights/summary", { method: "POST" })); }
     catch (err: any) { setError(err.message); } finally { setBusy(false); }
   }
-  if (!data) return error ? <div className="error-box mx-auto max-w-lg text-center" role="alert">{error}<span className="mt-1 block font-normal">Please refresh the page to try again.</span></div> : <div className="space-y-4"><div className="h-8 w-80 animate-pulse rounded-xl bg-pulse-100" /><CardSkeletons /></div>;
+  if (!data) return error ? <div className="error-box mx-auto max-w-lg text-center" role="alert">{error}<span className="mt-1 block font-normal">Please refresh the page to try again.</span></div> : <div className="space-y-4"><div className="h-8 w-80 animate-pulse rounded-xl bg-[#ece7dc]" /><CardSkeletons /></div>;
   const pins = data.hotspots.map((h: any, idx: number) => ({
     id: idx, lat: h.lat, lng: h.lng, title: `${categoryById(h.category).en} — ${h.areaName}`,
     category: h.category, band: h.forecastNext30 >= 3 ? "Critical" : h.forecastNext30 >= 1.5 ? "High" : "Medium",
@@ -41,13 +41,13 @@ export default function Insights() {
         {[["Open issues", data.openCount], ["Critical", data.criticalCount],
           ["Est. open repair budget (low)", fmtPKR(data.budgetMin)],
           ["Est. open repair budget (high)", fmtPKR(data.budgetMax)]].map(([label, v]) => (
-          <div key={label as string} className="card text-center">
-            <div className="text-xl font-extrabold tabular-nums text-pulse-700 sm:text-2xl">{v}</div>
-            <div className="text-sm text-slate-500">{label}</div>
+          <div key={label as string} className="stat-card">
+            <div className="stat-num !text-[22px]">{v}</div>
+            <div className="stat-label">{label}</div>
           </div>))}
       </section>
       <section className="card space-y-3">
-        <h2 className="font-extrabold">Decision-maker summary</h2>
+        <div><h2 className="section-title">Decision-maker summary</h2><p className="helper">Takeaway: what needs preventive work and budget first, from stored statistics.</p></div>
         {aiSummary ? (
           <>
             <p className="text-sm font-semibold text-pulse-700">
@@ -56,7 +56,7 @@ export default function Insights() {
             {aiSummary.note && <p className="text-sm text-amber-700">{aiSummary.note}</p>}
             <RichText text={aiSummary.summary} />
             {aiSummary.briefing && (
-              <div className="space-y-2 rounded-2xl bg-pulse-50 p-3">
+              <div className="space-y-2 rounded-2xl bg-pulse-50 p-4">
                 <p className="text-xs font-semibold text-pulse-700">
                   {aiSummary.briefing.source === "gemini"
                     ? `🤖 Daily briefing (Gemini ${aiSummary.briefing.model})` : "Offline rule-based daily briefing"}
@@ -75,14 +75,14 @@ export default function Insights() {
         )}
         {me?.role === "authority"
           ? <button className="btn" disabled={busy} aria-busy={busy} onClick={generate}>
-              {busy && <span className="spinner" aria-hidden />}{busy ? "Generating…" : "🤖 Generate AI summary + daily briefing (EN/UR)"}</button>
+              {busy && <span className="spinner" aria-hidden />}{busy ? "Generating…" : "Generate AI summary + daily briefing (EN/UR)"}</button>
           : <p className="text-xs text-slate-500">Log in as the city authority to generate a Gemini AI summary. Without a Gemini key, the labelled offline summary above is used — never fabricated AI text.</p>}
         {error && <div className="error-box" role="alert">{error} <button type="button" onClick={generate} className="ml-2 font-bold underline">Retry</button></div>}
       </section>
       {data.monsoon && (
-      <section className="card space-y-3 border-l-4 border-l-sky-600">
+      <section className="card space-y-3">
         <div>
-          <h2 className="font-extrabold">🌧️ Monsoon readiness — Sahiwal</h2>
+          <h2 className="section-title">Monsoon readiness — Sahiwal</h2>
           <p className="helper">Pre-monsoon preventive plan from exact open-issue counts.
             Rule-based checklist (labelled as such), not a weather or flood forecast.
             Use Monsoon mode on the authority dashboard to re-rank the queue the same way.</p>
@@ -93,7 +93,7 @@ export default function Insights() {
             ["Potholes near drainage faults", data.monsoon.potholesNearDrainage],
             ["Broken streetlights", data.monsoon.openStreetlights],
             ["Illegal parking (access risk)", data.monsoon.openParking]].map(([label, v]: any) => (
-            <span key={label} className="badge bg-sky-100 font-semibold text-sky-900">{label}: {v}</span>))}
+            <span key={label} className="badge bg-sky-50 font-semibold text-sky-900 ring-1 ring-sky-100">{label}: {v}</span>))}
         </div>
         {data.monsoon.drainageHotspots.length > 0 && (
           <div>
@@ -113,27 +113,31 @@ export default function Insights() {
         </div>
         <p className="text-xs text-slate-500">{data.monsoon.basis}</p>
       </section>)}
-      <MapView pins={pins} height={360} heatToggle />
+      <section className="space-y-3">
+        <div><h2 className="section-title">Hotspot map</h2>
+        <p className="helper">Takeaway: pins glow where recurrence is forecast highest — preventive work belongs there first.</p></div>
+        <MapView pins={pins} height={360} heatToggle />
+      </section>
       <section className="space-y-3">
         <div><h2 className="section-title">Recurrence hotspots</h2><p className="helper">Ranked by expected recurrence in the next 30 days. Scroll sideways on small screens to see cost and recommendation.</p></div>
-        <div className="overflow-x-auto rounded-2xl border border-pulse-100 bg-white">
-          <table className="w-full min-w-[760px] text-left text-sm">
-            <thead className="sticky top-0 bg-pulse-800 text-white"><tr>
+        <div className="overflow-x-auto rounded-2xl border border-line bg-white shadow-calm">
+          <table className="data-table min-w-[760px]">
+            <thead><tr>
               {["Area", "Fault", "Total", "Open", "Last 30d", "Forecast next 30d", "Avg fix", "Est. open cost", "Preventive recommendation"]
-                .map((h) => <th key={h} scope="col" className="whitespace-nowrap px-3 py-2.5 font-semibold">{h}</th>)}
+                .map((h) => <th key={h} scope="col">{h}</th>)}
             </tr></thead>
             <tbody>
               {data.hotspots.map((h: any, idx: number) => (
-                <tr key={idx} className={"border-t border-pulse-50 align-top transition hover:bg-pulse-50 " + (idx % 2 ? "bg-slate-50/60" : "")}>
-                  <td className="px-3 py-2.5 font-semibold">{h.areaName}</td>
-                  <td className="px-3 py-2.5">{categoryById(h.category).icon} {categoryById(h.category).en}</td>
-                  <td className="px-3 py-2.5">{h.total}</td>
-                  <td className="px-3 py-2.5">{h.open}</td>
-                  <td className="px-3 py-2.5">{h.last30}</td>
-                  <td className="px-3 py-2.5"><span className="badge bg-pulse-100 tabular-nums text-pulse-800">~{h.forecastNext30}</span></td>
-                  <td className="px-3 py-2.5">{h.avgResolutionDays ? h.avgResolutionDays + " days" : "—"}</td>
-                  <td className="px-3 py-2.5">{h.open ? `${fmtPKR(h.estCostMin)} – ${fmtPKR(h.estCostMax)}` : "—"}</td>
-                  <td className="px-3 py-2.5 text-slate-600">{h.recommendation}</td>
+                <tr key={idx}>
+                  <td className="font-semibold text-pulse-900">{h.areaName}</td>
+                  <td>{categoryById(h.category).icon} {categoryById(h.category).en}</td>
+                  <td>{h.total}</td>
+                  <td>{h.open}</td>
+                  <td>{h.last30}</td>
+                  <td><span className="badge bg-pulse-50 tabular-nums text-pulse-800 ring-1 ring-pulse-100">~{h.forecastNext30}</span></td>
+                  <td>{h.avgResolutionDays ? h.avgResolutionDays + " days" : "—"}</td>
+                  <td>{h.open ? `${fmtPKR(h.estCostMin)} – ${fmtPKR(h.estCostMax)}` : "—"}</td>
+                  <td className="text-slate-600">{h.recommendation}</td>
                 </tr>))}
             </tbody>
           </table>

@@ -43,12 +43,12 @@ export default function Dashboard() {
       (monsoonMode && monsoon && monsoon.monsoonPoints > 0 ? ` · 🌧️ monsoon ${monsoon.monsoonScore} (+${monsoon.monsoonPoints})` : "") })),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [issues, monsoonMode]);
-  if (me === undefined) return <div className="space-y-4"><div className="h-8 w-72 animate-pulse rounded-xl bg-pulse-100" /><CardSkeletons /></div>;
+  if (me === undefined) return <div className="space-y-4"><div className="h-8 w-72 animate-pulse rounded-xl bg-[#ece7dc]" /><CardSkeletons /></div>;
   if (!me || me.role !== "authority") return (
     <div className="card mx-auto max-w-lg space-y-3 text-center">
-      <h1 className="text-xl font-extrabold">City Operations Dashboard</h1>
+      <h1 className="page-title">City Operations Dashboard</h1>
       <p className="text-slate-600">This area is for the city authority. Log in with the authority demo account to verify, prioritise and assign issues.</p>
-      <Link href="/login" className="btn">Log in as authority</Link>
+      <Link href="/login" className="btn-amber">Log in as authority</Link>
     </div>);
   const maxTrend = Math.max(1, ...(stats?.trend || []).map((t: any) => t.count));
   return (
@@ -57,10 +57,10 @@ export default function Dashboard() {
         <h1 className="page-title">City Operations Dashboard</h1>
         <p className="page-sub">Verify citizen reports, follow the explainable priority queue, and assign repairs to departments and field teams.</p>
       </div>
-      <section className="card space-y-3 border-l-4 border-l-amber2">
+      <section className="card space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="font-extrabold">🗞️ Authority daily briefing <span className="font-semibold text-slate-500">(English + اردو)</span></h2>
-          <button className="btn" disabled={briefBusy} aria-busy={briefBusy} onClick={generateBriefing}>
+          <h2 className="section-title">Authority daily briefing <span className="font-semibold text-slate-500">(English + اردو)</span></h2>
+          <button className="btn-amber" disabled={briefBusy} aria-busy={briefBusy} onClick={generateBriefing}>
             {briefBusy && <span className="spinner" aria-hidden />}{briefBusy ? "Generating…" : "Generate today's briefing"}</button>
         </div>
         {briefError && <div className="error-box" role="alert">{briefError} <button type="button" onClick={generateBriefing} className="ml-2 font-bold underline">Retry</button></div>}
@@ -70,7 +70,7 @@ export default function Dashboard() {
             {" · generated "}{new Date(briefing.generatedAt).toLocaleString()}</p>
           {briefing.note && <p className="text-sm text-amber-700">{briefing.note}</p>}
           <div><h3 className="mb-1 text-xs font-bold uppercase tracking-wider text-slate-500">English</h3><p className="leading-relaxed">{briefing.english}</p></div>
-          <div className="rounded-2xl bg-pulse-50 p-3"><h3 dir="rtl" lang="ur" className="mb-1 text-right text-xs font-bold text-slate-500">اردو خلاصہ</h3><p dir="rtl" lang="ur" className="text-right leading-loose">{briefing.urdu}</p></div>
+          <div className="rounded-2xl bg-pulse-50 p-4"><h3 dir="rtl" lang="ur" className="mb-1 text-right text-xs font-bold text-slate-500">اردو خلاصہ</h3><p dir="rtl" lang="ur" className="text-right leading-loose">{briefing.urdu}</p></div>
           <p className="text-xs text-slate-500">Data basis: {briefing.basis} Every number comes from the stored issue database.</p>
         </>) : (
           <p className="text-sm text-slate-600">One click summarises open and Critical counts, SLA-overdue issues,
@@ -78,44 +78,46 @@ export default function Dashboard() {
             using exact database numbers only. If Gemini is unavailable, a clearly labelled offline
             rule-based briefing from the same numbers is shown instead.</p>)}
       </section>
-      {stats && (
-        <section className="grid gap-3 sm:grid-cols-3">
-          <div className="card">
-            <h2 className="font-bold">Queue summary</h2>
-            <ul className="mt-2 space-y-1 text-sm">
-              <li>Open issues: <b>{stats.open}</b> · Critical: <b className="text-red-600">{stats.critical}</b></li>
-              <li>Resolved: <b>{stats.resolved}</b>{stats.avgResolutionDays ? ` · avg ${stats.avgResolutionDays} days` : ""}</li>
-              <li>📅 Repair-time commitments: <b>{stats.etaCommitted ?? 0}</b>
-                {(stats.etaDueToday ?? 0) > 0 && <> · <b className="text-amber-600">{stats.etaDueToday} due today</b></>}
-                {(stats.etaOverdue ?? 0) > 0
-                  ? <> · <b className="text-red-600">{stats.etaOverdue} overdue</b></>
-                  : <> · none overdue</>}</li>
-              {Object.entries(stats.byBand).map(([b, n]: any) =>
-                <li key={b}>{b}: <b>{n}</b></li>)}
-            </ul>
+      {stats && (<>
+        <section className="grid grid-cols-2 gap-3 lg:grid-cols-4" aria-label="Queue summary">
+          <div className="stat-card"><div className="stat-num">{stats.open}</div><div className="stat-label">Open issues</div></div>
+          <div className="stat-card"><div className="stat-num text-red-600">{stats.critical}</div><div className="stat-label">Critical priority</div></div>
+          <div className="stat-card">
+            <div className="stat-num">{stats.etaCommitted ?? 0}</div>
+            <div className="stat-label">Repair-time commitments</div>
+            <p className="mt-1 text-[13px] text-slate-500">
+              {(stats.etaDueToday ?? 0) > 0 && <><b className="text-amber-700">{stats.etaDueToday} due today</b> · </>}
+              {(stats.etaOverdue ?? 0) > 0
+                ? <b className="text-red-600">{stats.etaOverdue} overdue</b> : "none overdue"}
+            </p>
           </div>
-          <div className="card">
-            <h2 className="font-bold">Issues by category</h2>
-            <ul className="mt-2 space-y-1 text-sm">
-              {CATEGORIES.map((c) => <li key={c.id}>{c.icon} {c.en}: <b>{stats.byCategory[c.id] || 0}</b></li>)}
-            </ul>
-          </div>
-          <div className="card">
-            <h2 className="font-bold">Reports trend (8 weeks)</h2>
-            <div className="mt-3 flex h-24 items-end gap-1.5" role="img" aria-label={"Reports per week, oldest to newest: " + stats.trend.map((t: any) => `${t.label} ${t.count}`).join(", ")}>
-              {stats.trend.map((t: any) => (
-                <div key={t.label} className="flex flex-1 flex-col items-center gap-1">
-                  <div className="w-full rounded-t bg-pulse-500" style={{ height: `${(t.count / maxTrend) * 80 + 4}px` }} title={`${t.label}: ${t.count}`} />
-                  <span className="text-[10px] text-slate-500">{t.count}</span>
-                </div>))}
-            </div>
-            <p className="text-xs text-slate-500">Includes seeded sample history (labelled SAMPLE on issues).</p>
-          </div>
+          <div className="stat-card"><div className="stat-num">{stats.resolved}</div>
+            <div className="stat-label">Resolved{stats.avgResolutionDays ? ` · avg ${stats.avgResolutionDays} days` : ""}</div></div>
         </section>
-      )}
-      <section className="card space-y-3" aria-label="Filter the priority queue">
+        <details className="card !py-3">
+          <summary className="flex min-h-[44px] cursor-pointer items-center font-bold text-pulse-900">Queue breakdown — bands, categories, trend</summary>
+          <div className="grid gap-4 pt-2 sm:grid-cols-3">
+            <div><h3 className="label">By priority band</h3>
+              <ul className="space-y-1 text-sm">{Object.entries(stats.byBand).map(([b, n]: any) =>
+                <li key={b} className="flex justify-between"><span>{b}</span><b className="tabular-nums">{n}</b></li>)}</ul></div>
+            <div><h3 className="label">Issues by category</h3>
+              <ul className="space-y-1 text-sm">{CATEGORIES.map((c) =>
+                <li key={c.id} className="flex justify-between"><span>{c.icon} {c.en}</span><b className="tabular-nums">{stats.byCategory[c.id] || 0}</b></li>)}</ul></div>
+            <div><h3 className="label">Reports trend (8 weeks)</h3>
+              <div className="flex h-24 items-end gap-1.5" role="img" aria-label={"Reports per week, oldest to newest: " + stats.trend.map((t: any) => `${t.label} ${t.count}`).join(", ")}>
+                {stats.trend.map((t: any) => (
+                  <div key={t.label} className="flex flex-1 flex-col items-center gap-1">
+                    <div className="w-full rounded-t bg-pulse-600" style={{ height: `${(t.count / maxTrend) * 72 + 4}px` }} title={`${t.label}: ${t.count}`} />
+                    <span className="text-[10px] tabular-nums text-slate-500">{t.count}</span>
+                  </div>))}
+              </div>
+              <p className="text-xs text-slate-500">Includes seeded sample history (labelled SAMPLE on issues).</p></div>
+          </div>
+        </details>
+      </>)}
+      <section className="card space-y-3 !py-4" aria-label="Filter the priority queue">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="font-extrabold">Filter queue</h2>
+          <h2 className="section-title">Priority queue filters</h2>
           <div className="flex items-center gap-3 text-sm">
             <span className="font-semibold text-slate-500" aria-live="polite">{loading ? "Loading…" : `${issues.length} issue${issues.length === 1 ? "" : "s"} shown`}</span>
             {(f.areaId || f.category || f.status || f.band) &&
@@ -123,7 +125,7 @@ export default function Dashboard() {
                 className="font-bold text-pulse-700 hover:underline">✕ Clear filters</button>}
           </div>
         </div>
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
         <div><label className="label" htmlFor="flt-area">Area</label>
           <select id="flt-area" className="input" value={f.areaId} onChange={(e) => setF({ ...f, areaId: e.target.value })}>
             <option value="">All areas</option>{areas.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
@@ -141,23 +143,23 @@ export default function Dashboard() {
             <option value="">All priorities</option>{["Critical","High","Medium","Low"].map((b) => <option key={b}>{b}</option>)}
           </select></div>
         </div>
-      </section>
-      <MapView pins={pins} height={340} heatToggle />
-      <section className={"card space-y-2 " + (monsoonMode ? "border-l-4 border-l-sky-600 bg-sky-50/60" : "")}>
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="font-extrabold">🌧️ Monsoon / flood-risk mode <span className="font-semibold text-slate-500">(Sahiwal)</span></h2>
-          <button type="button" aria-pressed={monsoonMode} onClick={() => setMonsoonMode(!monsoonMode)}
-            className={monsoonMode ? "btn" : "btn-ghost"}>
-            {monsoonMode ? "🌧️ Monsoon mode ON — tap to restore normal order" : "Turn on monsoon mode"}
+        <div className={"flex flex-wrap items-center gap-x-4 gap-y-2 rounded-2xl border p-3 " + (monsoonMode ? "border-sky-200 bg-sky-50/70" : "border-line bg-[#fbf9f5]")}>
+          <button type="button" role="switch" aria-checked={monsoonMode} onClick={() => setMonsoonMode(!monsoonMode)}
+            className="inline-flex min-h-[44px] items-center gap-2.5 font-bold text-pulse-900">
+            <span aria-hidden className={"relative h-6 w-11 shrink-0 rounded-full transition " + (monsoonMode ? "bg-sky-700" : "bg-[#d8d2c6]")}>
+              <span className={"absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-all " + (monsoonMode ? "left-[22px]" : "left-0.5")} />
+            </span>
+            Monsoon / flood-risk mode {monsoonMode ? "on" : "off"}
           </button>
+          <p className="min-w-[220px] flex-1 text-[13px] leading-relaxed text-slate-600">{monsoonMode
+            ? "Queue re-ranked for monsoon rain: drainage and water-adjacent faults rise with transparent added points on each card. Original scores are unchanged."
+            : "During monsoon rain, blocked drains and water-filled potholes become emergencies. Re-rank the open queue with transparent flood-risk points — original scores stay visible."}</p>
         </div>
-        <p className="text-sm text-slate-600">{monsoonMode
-          ? "Queue re-ranked for monsoon rain: drainage and water-adjacent faults rise with transparent added points shown on each card. Original scores are unchanged and shown beside the monsoon score."
-          : "During monsoon rain, blocked drains and water-filled potholes become emergencies. Turn this on to re-rank the open queue with transparent flood-risk points — original priority scores stay visible and unchanged."}</p>
-        <p className="text-xs text-slate-500">{MONSOON_EXPLAINER}</p>
+        <p className="text-xs leading-relaxed text-slate-500">{MONSOON_EXPLAINER}</p>
       </section>
+      <MapView pins={pins} height={320} heatToggle />
       <section className="space-y-3">
-        <h2 className="section-title">{monsoonMode ? "🌧️ Monsoon priority queue" : "Priority queue"} <span className="text-pulse-600">({issues.length})</span></h2>
+        <h2 className="section-title">{monsoonMode ? "Monsoon priority queue" : "Priority queue"} <span className="tabular-nums text-slate-400">({issues.length})</span></h2>
         <p className="text-sm text-slate-500">{monsoonMode
           ? "Sorted by monsoon score (original priority + flood-risk points), highest first. Each card shows the original score, the added points and the reason."
           : "Sorted by explainable priority score, highest first."} Open an issue to verify, assign, or inspect the AI analysis and score breakdown. {SLA_LEGEND}</p>
