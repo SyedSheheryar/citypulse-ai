@@ -7,18 +7,13 @@ export const metadata: Metadata = {
   description: "Citizens report civic faults with a photo; AI classifies severity, an explainable priority engine ranks repairs, and the city authority assigns and resolves them.",
   manifest: "/manifest.webmanifest",
   icons: {
-    icon: [
-      { url: "/icon.svg", type: "image/svg+xml" },
-      { url: "/favicon-32.png", sizes: "32x32", type: "image/png" },
-      { url: "/favicon-16.png", sizes: "16x16", type: "image/png" },
-    ],
-    apple: [{ url: "/apple-icon.png", sizes: "180x180", type: "image/png" }],
+    icon: [{ url: "/icon.svg", type: "image/svg+xml" }],
+    apple: [{ url: "/apple-icon", sizes: "180x180", type: "image/png" }],
   },
   openGraph: {
     title: "CITYPULSE AI — Smart City & Infrastructure Management, Sahiwal",
     description: "Photo report, AI severity, explainable priority, verified repair — a smart-city system for Sahiwal.",
     type: "website",
-    images: [{ url: "/og-image.png", width: 1200, height: 630, alt: "CITYPULSE AI logo" }],
   },
 };
 export const viewport: Viewport = { themeColor: "#0b2e2b" };
